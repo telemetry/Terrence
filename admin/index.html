@@ -707,9 +707,12 @@ async function publishPost() {
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>Publishing...';
 
-  const date = new Date(dateInput);
-  const dateStr = date.toISOString().slice(0, 10);
-  const timeStr = `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')} +1000`;
+  // Jekyll drops posts dated in the future, and the Pages build runs within a
+  // minute of the commit, so never date a post later than now.
+  let date = new Date(dateInput);
+  const latest = new Date(Date.now() - 60000);
+  if (isNaN(date) || date > latest) date = latest;
+  const { dateStr, timeStr } = formatPostDate(date);
 
   const slug = title
     .toLowerCase()
@@ -965,6 +968,20 @@ function itemsToYaml(items) {
 }
 
 // ---- Date helper ----
+
+// Local calendar date, local time and the real UTC offset, e.g.
+// "2026-12-21" and "20:15 +1100". Using toISOString() here would give the
+// UTC date, which is the previous day before 10am in Sydney.
+function formatPostDate(date) {
+  const pad = n => String(n).padStart(2, '0');
+  const dateStr = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const offsetMin = -date.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMin);
+  const offset = `${sign}${pad(Math.floor(abs / 60))}${pad(abs % 60)}`;
+  const timeStr = `${pad(date.getHours())}:${pad(date.getMinutes())} ${offset}`;
+  return { dateStr, timeStr };
+}
 
 function setDefaultDate() {
   const now = new Date();
