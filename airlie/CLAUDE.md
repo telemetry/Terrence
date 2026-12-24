@@ -96,13 +96,32 @@ Neither is required; the page works with both cleared.
 - No emoji in the UI. Text labels.
 - Each page's init function must tolerate missing elements — the page's HTML, not viewer.js, declares what's present.
 
-## Roadmap (tracked in PLAN.md)
+## Phase 1 — what shipped
 
-Phase 1 next tasks:
-- Auto-detect variable axes & OT features from the font via `opentype.js` when `axes:` / `features:` are empty.
-- Weight waterfall + paragraph tester + character tester on specimen page.
-- URL-shareable specimen state (hash-encoded).
-- 3-tier Stripe wiring end-to-end.
-- Drawer tabs (Identity / Specimen / In-use / Licensing / About / Email / Analytics / OG).
-- Print CSS for a 2-page PDF specimen.
-- First-run onboarding banner.
+All eight Phase 1 tracks (see `PLAN.md` §6) are landed on
+`claude/typejnr-phase1-*`:
+
+- YAML config + loader + multi-page routing + hybrid single-page toggle
+- Specimen depth: waterfall, paragraph tester, character rows, URL-shareable state, opentype auto-detect of axes + OT features + named instances
+- In-use carousel + drawer-side row editor for the image list
+- 3-tier Stripe licensing page with stubs / EULA slot
+- Drawer tabs across Identity / Specimen / In use / Licensing / About / Brand / Routing + generic row editor for array fields
+- Print CSS → 2-page specimen PDF via browser Save-as-PDF
+- Multi-extension font-loading fallback (.woff2 → .woff → .otf → .ttf → Google)
+- 5-step first-run onboarding banner (name / designer / font / sample / Stripe) with dismissible `airlie:onboarding-dismissed`
+
+## Phase 2 (next)
+
+- Spin out `telemetry/typejnr-template` repo, "Use this template" enabled, MIT
+- `typejnr` marketing + docs site
+- First live customer: `airlie.typejnr.com` (or subdomain under terrygillespie.com)
+- Launch announcement
+
+## Phase 3 (if demand)
+
+- Buttondown / Formspree email signup field
+- Plausible / GoatCounter analytics stub
+- Client-side OG card generator (canvas → PNG download)
+- GitHub OAuth for direct-commit from the drawer
+- Base64 inline preview-before-commit for dropped fonts
+- i18n sample texts (Cyrillic, Greek, Arabic optional)
