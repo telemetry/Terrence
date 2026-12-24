@@ -707,6 +707,12 @@
     if (!sample) return;
     sample.textContent = T.sampleText;
 
+    // Print-only hero (hidden on screen via CSS).
+    setTextIf('print-name', T.name);
+    setTextIf('print-title', T.name);
+    setTextIf('print-designer', T.designer);
+    setTextIf('print-year', T.year);
+
     const state = {
       size: 96, track: 0, lh: 115, italic: false,
       axes: {}, features: {}, sampleText: T.sampleText,

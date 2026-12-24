@@ -1288,3 +1288,185 @@ body.edit-open { overflow: hidden; }
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* ======== PRINT ========================================================
+ *
+ * The specimen page doubles as a 2-page printable specimen sheet: Save as
+ * PDF in the browser's print dialog and you get a tasteful specimen you can
+ * hand to a client or press.
+ *
+ * Page 1: name + designer + big paragraph sample.
+ * Page 2: weight waterfall + character rows.
+ *
+ * Everything else (topbar, nav, footer, controls, drawer) is suppressed so
+ * the type is the whole page.
+ * ===================================================================== */
+
+/* Print-only hero is hidden on screen. */
+.print-hero { display: none; }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 20mm 18mm;
+  }
+
+  :root {
+    --bg: #ffffff;
+    --ink: #000000;
+    --rule: #000000;
+    --muted: #555555;
+    --accent: #000000;
+    --accent-on: #ffffff;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-family: var(--type), Georgia, serif;
+  }
+
+  /* Suppress the whole UI chrome. */
+  .topbar,
+  .site-foot,
+  .drop-overlay,
+  .edit-drawer,
+  .edit-backdrop,
+  .skip,
+  .controls,
+  .controls--inline,
+  .specimen__meta,
+  .named-instances,
+  .share-link,
+  .section-header .hint {
+    display: none !important;
+  }
+
+  main {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Print hero on page 1. */
+  .print-hero {
+    display: block;
+    text-align: left;
+    margin: 0 0 10mm;
+    page-break-after: avoid;
+  }
+  .print-hero__meta {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 9pt;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #000;
+    margin: 0;
+  }
+  .print-hero__title {
+    font-family: var(--type), Georgia, serif;
+    font-size: 110pt;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    margin: 4mm 0 4mm;
+  }
+  .print-hero__byline {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 9pt;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #000;
+    margin: 0;
+  }
+
+  /* Hide the whole main specimen tester (sample + controls + section header).
+     The paragraph tester is the stable body-text proof. */
+  .specimen { display: none !important; }
+
+  .paragraph-tester,
+  .waterfall,
+  .characters {
+    border: 0 !important;
+    padding: 0;
+  }
+
+  .paragraph-tester .section-header,
+  .waterfall .section-header,
+  .characters .section-header {
+    display: block;
+    margin: 6mm 0 4mm;
+  }
+  .paragraph-tester .section-header h2,
+  .waterfall .section-header h2,
+  .characters .section-header h2 {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 9pt;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #000;
+    margin: 0;
+  }
+
+  /* Page 1: hero + weight waterfall.
+     Page 2: paragraph + characters. */
+  .paragraph-tester { page-break-before: always; }
+  .characters { page-break-before: avoid; }
+  .paragraph {
+    font-size: 11pt !important;
+    line-height: 1.5 !important;
+    max-width: 32em !important;
+    color: #000;
+  }
+
+  .waterfall { page-break-before: avoid; margin-top: 0; }
+  .waterfall__rows {
+    font-variation-settings: var(--wf-fvs, normal);
+    font-feature-settings: var(--wf-ffs, normal);
+  }
+  .waterfall__row {
+    grid-template-columns: 40pt 1fr;
+    gap: 12pt;
+    padding: 2pt 0;
+    border-bottom: 0.25pt dashed #999;
+    page-break-inside: avoid;
+    color: #000;
+  }
+  /* Smaller sizes at print to fit the A4 page nicely. */
+  .waterfall__row[style*="font-size:96"] { font-size: 48pt !important; }
+  .waterfall__row[style*="font-size:72"] { font-size: 36pt !important; }
+  .waterfall__row[style*="font-size:48"] { font-size: 28pt !important; }
+  .waterfall__row[style*="font-size:32"] { font-size: 20pt !important; }
+  .waterfall__row[style*="font-size:24"] { font-size: 16pt !important; }
+  .waterfall__row[style*="font-size:18"] { font-size: 12pt !important; }
+  .waterfall__row[style*="font-size:14"] { font-size: 10pt !important; }
+  .waterfall__row[style*="font-size:12"] { font-size: 9pt !important; }
+  .waterfall__row[style*="font-size:10"] { font-size: 8pt !important; }
+  .waterfall__px {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 7pt;
+    letter-spacing: 0.1em;
+    color: #666;
+  }
+
+  .characters { margin-top: 12mm; page-break-before: auto; }
+  .chars-row {
+    grid-template-columns: 60pt 1fr;
+    gap: 10pt;
+    padding-bottom: 4pt;
+    border-bottom: 0.25pt dashed #999;
+    page-break-inside: avoid;
+  }
+  .chars-row__label {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 7pt;
+    letter-spacing: 0.1em;
+    color: #666;
+  }
+  .chars-row__text {
+    font-size: 16pt !important;
+    color: #000;
+  }
+
+  /* No link colour emphasis in print. */
+  a { color: inherit !important; text-decoration: none; }
+}
