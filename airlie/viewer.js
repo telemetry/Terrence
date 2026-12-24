@@ -15,6 +15,12 @@
   const page = document.body.dataset.page || 'home';
   const base = computeBase(page);
 
+  // Stylesheet injected once for the current typeface alias. Declared up
+  // front so registerType() has a target the first time it runs (initFontLoader
+  // is invoked synchronously below but its font fetches land async).
+  const styleEl = document.createElement('style');
+  document.head.appendChild(styleEl);
+
   renderChrome(T, page, base);
   initTheme();
   initAccent(T);
@@ -248,8 +254,6 @@
   // .ttf). If none load, fall back to the Google Font aliased to "TYPEFACE".
   // When a user drops a font, we replace the registration and re-parse glyphs.
 
-  const styleEl = document.createElement('style');
-  document.head.appendChild(styleEl);
   function registerType(label) {
     styleEl.textContent = `:root { --type: "${label}", "Newsreader", Georgia, serif; }`;
   }
@@ -546,69 +550,371 @@
   }
 
   // ---------- Specimen ----------
+  //
+  // Composite page: main tester + weight waterfall + paragraph tester +
+  // character grid + named instances + URL-shareable state.
+  //
+  // When T.axes / T.features are empty, we auto-detect from the font once it
+  // loads (via the typeface:font event), then rebuild the axis/feature controls.
+
   function initSpecimen(T) {
     const sample = document.getElementById('sample');
     if (!sample) return;
     sample.textContent = T.sampleText;
 
-    const sizeIn = document.getElementById('size');
-    const trackIn = document.getElementById('track');
-    const lhIn   = document.getElementById('lh');
-    const italic = document.getElementById('italic');
-    const sizeOut = document.getElementById('size-out');
-    const trackOut = document.getElementById('track-out');
-    const lhOut = document.getElementById('lh-out');
+    const state = {
+      size: 96, track: 0, lh: 115, italic: false,
+      axes: {}, features: {}, sampleText: T.sampleText,
+    };
 
-    const axisValues = {};
-    const featureValues = {};
+    // All element refs up front so function declarations (which hoist) can
+    // close over them without hitting const TDZ when called early.
+    const sizeIn   = document.getElementById('size');
+    const trackIn  = document.getElementById('track');
+    const lhIn     = document.getElementById('lh');
+    const italic   = document.getElementById('italic');
+    const sizeOut  = document.getElementById('size-out');
+    const trackOut = document.getElementById('track-out');
+    const lhOut    = document.getElementById('lh-out');
+    const axisHost = document.getElementById('axis-controls');
+    const featHost = document.getElementById('feature-controls');
+    const waterfallRows = document.getElementById('waterfall-rows');
+    const paraSample    = document.getElementById('paragraph-sample');
+    const charsRows     = document.getElementById('chars-rows');
+    let hashTimer = null;
+
+    function readControls() {
+      if (sizeIn) state.size = Number(sizeIn.value);
+      if (trackIn) state.track = Number(trackIn.value);
+      if (lhIn) state.lh = Number(lhIn.value);
+      if (italic) state.italic = italic.checked;
+      state.sampleText = sample.textContent;
+    }
 
     function apply() {
-      if (sizeIn) sample.style.fontSize = sizeIn.value + 'px';
-      if (trackIn) sample.style.letterSpacing = (trackIn.value / 1000) + 'em';
-      if (lhIn) sample.style.lineHeight = (lhIn.value / 100).toFixed(2);
-      sample.style.fontStyle = italic?.checked ? 'italic' : 'normal';
-      sample.style.fontVariationSettings = Object.entries(axisValues).map(([t, v]) => `"${t}" ${v}`).join(', ') || 'normal';
-      sample.style.fontFeatureSettings   = Object.entries(featureValues).map(([t, v]) => `"${t}" ${v ? 1 : 0}`).join(', ') || 'normal';
-      if (sizeOut)  sizeOut.textContent  = sizeIn.value;
-      if (trackOut) trackOut.textContent = trackIn.value;
-      if (lhOut)    lhOut.textContent    = (lhIn.value / 100).toFixed(2);
+      readControls();
+      sample.style.fontSize = state.size + 'px';
+      sample.style.letterSpacing = (state.track / 1000) + 'em';
+      sample.style.lineHeight = (state.lh / 100).toFixed(2);
+      sample.style.fontStyle = state.italic ? 'italic' : 'normal';
+      sample.style.fontVariationSettings = fvsFrom(state.axes) || 'normal';
+      sample.style.fontFeatureSettings   = ffsFrom(state.features) || 'normal';
+      if (sizeOut)  sizeOut.textContent  = state.size;
+      if (trackOut) trackOut.textContent = state.track;
+      if (lhOut)    lhOut.textContent    = (state.lh / 100).toFixed(2);
+      // Apply the same axes/features to the waterfall (not the paragraph/chars;
+      // those have their own identities).
+      applyWaterfall();
+      scheduleHashWrite();
     }
     [sizeIn, trackIn, lhIn, italic].forEach(el => el?.addEventListener('input', apply));
+    sample.addEventListener('input', scheduleHashWrite);
 
-    const axisHost = document.getElementById('axis-controls');
-    (T.axes || []).forEach(axis => {
-      axisValues[axis.tag] = axis.default;
+    function buildAxisControls() {
       if (!axisHost) return;
-      const label = document.createElement('label');
-      label.innerHTML = `
-        <span class="axis-name"><span>${esc(axis.name)} (${esc(axis.tag)})</span><output>${axis.default}</output></span>
-        <input type="range" min="${axis.min}" max="${axis.max}" step="${axis.step ?? 1}" value="${axis.default}">
-      `;
-      const input  = label.querySelector('input');
-      const output = label.querySelector('output');
-      input.addEventListener('input', () => {
-        axisValues[axis.tag] = Number(input.value);
-        output.textContent = input.value;
-        apply();
+      axisHost.innerHTML = '';
+      (T.axes || []).forEach(axis => {
+        if (!(axis.tag in state.axes)) state.axes[axis.tag] = axis.default;
+        const label = document.createElement('label');
+        label.innerHTML = `
+          <span class="axis-name"><span>${esc(axis.name)} (${esc(axis.tag)})</span><output>${state.axes[axis.tag]}</output></span>
+          <input type="range" min="${axis.min}" max="${axis.max}" step="${axis.step ?? 1}" value="${state.axes[axis.tag]}">
+        `;
+        const input  = label.querySelector('input');
+        const output = label.querySelector('output');
+        input.addEventListener('input', () => {
+          state.axes[axis.tag] = Number(input.value);
+          output.textContent = input.value;
+          apply();
+        });
+        axisHost.appendChild(label);
       });
-      axisHost.appendChild(label);
-    });
+    }
 
-    const featHost = document.getElementById('feature-controls');
-    (T.features || []).forEach(feat => {
-      featureValues[feat.tag] = feat.default;
+    function buildFeatureControls() {
       if (!featHost) return;
-      const label = document.createElement('label');
-      label.innerHTML = `
-        <input type="checkbox" ${feat.default ? 'checked' : ''}>
-        <span>${esc(feat.name)} <code>${esc(feat.tag)}</code></span>
-      `;
-      const input = label.querySelector('input');
-      input.addEventListener('change', () => { featureValues[feat.tag] = input.checked; apply(); });
-      featHost.appendChild(label);
-    });
+      featHost.innerHTML = '';
+      (T.features || []).forEach(feat => {
+        if (!(feat.tag in state.features)) state.features[feat.tag] = Boolean(feat.default);
+        const label = document.createElement('label');
+        label.innerHTML = `
+          <input type="checkbox" ${state.features[feat.tag] ? 'checked' : ''}>
+          <span>${esc(feat.name)} <code>${esc(feat.tag)}</code></span>
+        `;
+        const input = label.querySelector('input');
+        input.addEventListener('change', () => { state.features[feat.tag] = input.checked; apply(); });
+        featHost.appendChild(label);
+      });
+    }
 
+    function buildNamedInstances() {
+      const wrap = document.getElementById('named-instances');
+      const list = document.getElementById('named-instances-list');
+      if (!wrap || !list) return;
+      const instances = T.__detectedInstances || [];
+      if (!instances.length) { wrap.hidden = true; return; }
+      list.innerHTML = '';
+      instances.forEach(inst => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'named-instances__chip';
+        btn.textContent = inst.name;
+        btn.addEventListener('click', () => {
+          for (const [tag, v] of Object.entries(inst.coordinates || {})) {
+            if (tag in state.axes) state.axes[tag] = v;
+          }
+          // Sync any italic toggles if the instance implies one (slnt or ital).
+          if ('ital' in (inst.coordinates || {})) state.italic = inst.coordinates.ital > 0;
+          if (italic) italic.checked = state.italic;
+          buildAxisControls();
+          apply();
+        });
+        list.appendChild(btn);
+      });
+      wrap.hidden = false;
+    }
+
+    buildAxisControls();
+    buildFeatureControls();
+    buildNamedInstances();
     apply();
+
+    // On font load: if config omitted axes/features, derive from the font.
+    document.addEventListener('typeface:font', e => autoDetectFromFont(e.detail.buf));
+    if (window.__airlieFontBuf) autoDetectFromFont(window.__airlieFontBuf);
+
+    function autoDetectFromFont(buf) {
+      if (typeof opentype === 'undefined') return;
+      let font;
+      try { font = opentype.parse(buf); } catch { return; }
+
+      // Variable axes from fvar.
+      if (!(T.axes && T.axes.length)) {
+        const fvar = font.tables && font.tables.fvar;
+        if (fvar?.axes?.length) {
+          T.axes = fvar.axes.map(a => ({
+            tag: a.tag,
+            name: a.name?.en || friendlyAxis(a.tag),
+            min: a.minValue, max: a.maxValue, default: a.defaultValue,
+            step: niceStep(a.minValue, a.maxValue),
+          }));
+          buildAxisControls();
+          apply();
+        }
+      }
+
+      // Named instances.
+      const fvar = font.tables && font.tables.fvar;
+      if (fvar?.instances?.length) {
+        T.__detectedInstances = fvar.instances.map(i => ({
+          name: i.name?.en || Object.entries(i.coordinates).map(([k,v]) => `${k} ${v}`).join(' '),
+          coordinates: i.coordinates,
+        }));
+        buildNamedInstances();
+      }
+
+      // OT features from GSUB (and GPOS kern).
+      if (!(T.features && T.features.length)) {
+        const tags = new Set();
+        const gsub = font.tables?.gsub;
+        if (gsub?.features) gsub.features.forEach(f => tags.add(f.tag));
+        const gpos = font.tables?.gpos;
+        if (gpos?.features) gpos.features.forEach(f => tags.add(f.tag));
+        if (tags.size) {
+          const ordered = [...tags].sort();
+          T.features = ordered.map(tag => ({
+            tag, name: friendlyFeature(tag),
+            default: ['liga', 'calt', 'kern'].includes(tag),
+          }));
+          buildFeatureControls();
+          apply();
+        }
+      }
+    }
+
+    // ---------- Weight waterfall ----------
+    const WATERFALL_SIZES = [96, 72, 48, 32, 24, 18, 14, 12, 10];
+    const waterfallText = firstSentence(T.sampleText) || 'The quick brown fox jumps over the lazy dog';
+    if (waterfallRows) {
+      waterfallRows.innerHTML = WATERFALL_SIZES.map(px => `
+        <div class="waterfall__row" style="font-size:${px}px">
+          <span class="waterfall__px">${px}</span>
+          <span class="waterfall__text">${esc(waterfallText)}</span>
+        </div>
+      `).join('');
+    }
+    function applyWaterfall() {
+      if (!waterfallRows) return;
+      const fvs = fvsFrom(state.axes);
+      const ffs = ffsFrom(state.features);
+      const style = waterfallRows.style;
+      style.setProperty('--wf-fvs', fvs || 'normal');
+      style.setProperty('--wf-ffs', ffs || 'normal');
+    }
+    applyWaterfall();
+
+    // ---------- Paragraph tester ----------
+    if (paraSample) {
+      paraSample.textContent = T.spiel || T.sampleText;
+      const pSize = document.getElementById('para-size');
+      const pLh   = document.getElementById('para-lh');
+      const pMeas = document.getElementById('para-measure');
+      const pSizeOut = document.getElementById('para-size-out');
+      const pLhOut   = document.getElementById('para-lh-out');
+      const pMeasOut = document.getElementById('para-measure-out');
+      function paraApply() {
+        paraSample.style.fontSize = pSize.value + 'px';
+        paraSample.style.lineHeight = (pLh.value / 100).toFixed(2);
+        paraSample.style.maxWidth = pMeas.value + 'em';
+        if (pSizeOut) pSizeOut.textContent = pSize.value;
+        if (pLhOut)   pLhOut.textContent   = (pLh.value / 100).toFixed(2);
+        if (pMeasOut) pMeasOut.textContent = pMeas.value;
+      }
+      [pSize, pLh, pMeas].forEach(el => el?.addEventListener('input', paraApply));
+      paraApply();
+    }
+
+    // ---------- Character rows ----------
+    if (charsRows) {
+      const rows = [
+        row(0x41, 0x5A, 'Uppercase'),
+        row(0x61, 0x7A, 'Lowercase'),
+        row(0x30, 0x39, 'Numerals'),
+        [{ label: 'Punctuation', text: '. , : ; ! ? \u2014 \u2013 \u2018 \u2019 \u201C \u201D ( ) [ ] / \u2022 & @ #' }],
+      ].flat();
+      charsRows.innerHTML = rows.map(r => `
+        <div class="chars-row">
+          <span class="chars-row__label">${esc(r.label)}</span>
+          <span class="chars-row__text">${esc(r.text)}</span>
+        </div>
+      `).join('');
+      const cSize = document.getElementById('chars-size');
+      const cSizeOut = document.getElementById('chars-size-out');
+      function charsApply() {
+        charsRows.style.setProperty('--chars-size', cSize.value + 'px');
+        if (cSizeOut) cSizeOut.textContent = cSize.value;
+      }
+      cSize?.addEventListener('input', charsApply);
+      charsApply();
+    }
+    function row(lo, hi, label) {
+      const chars = [];
+      for (let cp = lo; cp <= hi; cp++) chars.push(String.fromCodePoint(cp));
+      return [{ label, text: chars.join(' ') }];
+    }
+
+    // ---------- URL-shareable state ----------
+    //
+    // Encodes size/track/lh/italic/axes/features/sampleText into the hash as
+    // a URL-safe base64 of a short JSON object. Reload with a hash => apply.
+    // Writes are debounced; sampleText is only encoded when it differs from
+    // the config default, to keep the link short in the common case.
+
+    function scheduleHashWrite() { clearTimeout(hashTimer); hashTimer = setTimeout(writeHash, 250); }
+    function writeHash() {
+      const payload = {
+        s: state.size, t: state.track, h: state.lh,
+        i: state.italic ? 1 : 0,
+        a: state.axes, f: state.features,
+      };
+      const txt = sample.textContent;
+      if (txt && txt !== T.sampleText) payload.x = txt;
+      try {
+        const b64 = base64urlEncode(JSON.stringify(payload));
+        history.replaceState(null, '', '#s=' + b64);
+      } catch {}
+    }
+    function readHash() {
+      const m = /#s=([A-Za-z0-9_\-]+)/.exec(location.hash);
+      if (!m) return;
+      try {
+        const obj = JSON.parse(base64urlDecode(m[1]));
+        if (typeof obj.s === 'number') { state.size = obj.s; if (sizeIn) sizeIn.value = obj.s; }
+        if (typeof obj.t === 'number') { state.track = obj.t; if (trackIn) trackIn.value = obj.t; }
+        if (typeof obj.h === 'number') { state.lh = obj.h; if (lhIn) lhIn.value = obj.h; }
+        if ('i' in obj) { state.italic = Boolean(obj.i); if (italic) italic.checked = state.italic; }
+        if (obj.a) state.axes = { ...state.axes, ...obj.a };
+        if (obj.f) state.features = { ...state.features, ...obj.f };
+        if (typeof obj.x === 'string') { sample.textContent = obj.x; }
+        buildAxisControls();
+        buildFeatureControls();
+        apply();
+      } catch {}
+    }
+    readHash();
+
+    // ---------- Copy share link ----------
+    document.getElementById('share-link')?.addEventListener('click', async function () {
+      writeHash();
+      try {
+        await navigator.clipboard.writeText(location.href);
+        const original = this.textContent;
+        this.textContent = 'Link copied';
+        this.classList.add('is-copied');
+        setTimeout(() => { this.textContent = original; this.classList.remove('is-copied'); }, 1600);
+      } catch {
+        alert('Could not copy automatically. Address: ' + location.href);
+      }
+    });
+  }
+
+  // ---------- Specimen helpers ----------
+
+  function fvsFrom(axes) {
+    return Object.entries(axes).map(([t, v]) => `"${t}" ${v}`).join(', ');
+  }
+  function ffsFrom(features) {
+    return Object.entries(features).map(([t, v]) => `"${t}" ${v ? 1 : 0}`).join(', ');
+  }
+  function firstSentence(text) {
+    if (!text) return '';
+    const m = /^([^.!?]{10,120}[.!?])/.exec(text.trim());
+    return m ? m[1] : text.slice(0, 80);
+  }
+  function niceStep(min, max) {
+    const span = max - min;
+    if (span <= 10) return 0.1;
+    if (span <= 100) return 1;
+    return Math.max(1, Math.round(span / 1000));
+  }
+  function base64urlEncode(s) {
+    return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function base64urlDecode(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  // Common OT tag → friendly name. Unknown tags keep their tag.
+  function friendlyFeature(tag) {
+    const map = {
+      liga: 'Standard Ligatures', dlig: 'Discretionary Ligatures', hlig: 'Historical Ligatures',
+      clig: 'Contextual Ligatures', calt: 'Contextual Alternates',
+      smcp: 'Small Caps', c2sc: 'Caps → Small Caps', case: 'Case-Sensitive Forms',
+      onum: 'Old-style Numerals', lnum: 'Lining Numerals',
+      tnum: 'Tabular Numerals', pnum: 'Proportional Numerals',
+      frac: 'Fractions', sups: 'Superscript', subs: 'Subscript', ordn: 'Ordinals',
+      sinf: 'Scientific Inferiors', numr: 'Numerator', dnom: 'Denominator',
+      zero: 'Slashed Zero', kern: 'Kerning', mark: 'Mark Positioning',
+      swsh: 'Swashes', cswh: 'Contextual Swashes',
+      titl: 'Titling Alternates', nalt: 'Alternate Annotation', hist: 'Historical Forms',
+      salt: 'Stylistic Alternates',
+    };
+    if (map[tag]) return map[tag];
+    const ssMatch = /^ss(\d\d)$/.exec(tag);
+    if (ssMatch) return `Stylistic Set ${ssMatch[1]}`;
+    const cvMatch = /^cv(\d\d)$/.exec(tag);
+    if (cvMatch) return `Character Variant ${cvMatch[1]}`;
+    return tag;
+  }
+  function friendlyAxis(tag) {
+    const map = {
+      wght: 'Weight', wdth: 'Width', opsz: 'Optical Size', ital: 'Italic', slnt: 'Slant',
+      GRAD: 'Grade', MONO: 'Monospace', CASL: 'Casual', CRSV: 'Cursive',
+      SOFT: 'Softness', WONK: 'Wonk',
+    };
+    return map[tag] || tag;
   }
 
   // ---------- Glyphs ----------
