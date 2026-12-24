@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>About — Airlie</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../vendor/js-yaml.min.js" defer></script>
+  <script src="../vendor/opentype.min.js" defer></script>
+  <script src="../config-loader.js" data-airlie-loader defer></script>
+  <script src="../viewer.js" defer></script>
+</head>
+<body data-page="about">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar" id="topbar-slot"></header>
+
+  <main id="content">
+    <section class="about" id="about">
+      <header class="section-header">
+        <h2>About</h2>
+      </header>
+
+      <div class="about-grid">
+        <div class="about-main">
+          <h3 class="about-sub">The typeface</h3>
+          <p class="about-prose" id="about-spiel"></p>
+
+          <h3 class="about-sub">The designer</h3>
+          <p class="about-prose"><strong id="about-designer"></strong> · <span id="about-year"></span></p>
+          <p class="about-prose" id="about-bio"></p>
+
+          <dl class="about-meta">
+            <dt>Contact</dt><dd id="about-contact">—</dd>
+            <dt>Press</dt><dd id="about-press">—</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot" id="footer-slot"></footer>
+</body>
+</html>

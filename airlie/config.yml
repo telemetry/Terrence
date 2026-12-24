@@ -1,0 +1,95 @@
+# Airlie — typeface microsite config.
+# This is the only file a fork needs to edit.
+# Reference: airlie/PLAN.md section 2.
+
+# Identity
+name: Airlie
+tagline: A serif for quiet evenings.
+designer: Terry Gillespie
+year: 2026
+
+# A longer blurb for the About section.
+spiel: |
+  Airlie is a text serif drawn in the long tail of the Aldine tradition,
+  redrawn for the screen. It carries a low contrast, generous counters,
+  and a humanist axis that keeps it readable down to small sizes while
+  holding its character at display.
+
+# Brand accent. Pick one colour; the page derives accessible variants for
+# light & dark mode automatically (lightness clamped against the neutral
+# background so the accent passes WCAG contrast in both).
+accent: "#b13b1f"
+
+# Routing. Default (false) is real multi-page: /specimen/, /in-use/, …
+# Set to true for a long-scroll single-page layout where the home page
+# inlines every section and the nav turns into in-page anchors.
+singlePage: false
+
+# Local font file. If absent or 404, falls back to fallbackGoogleFont.
+# The loader also tries .woff, .otf, .ttf in that order.
+fontUrl: fonts/Airlie.woff2
+fallbackGoogleFont:
+  family: Newsreader
+  cssUrl: https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap
+
+# Variable axes. Leave empty [] to auto-detect from the font at load time
+# via opentype.js. Add entries here to override defaults or ranges.
+# Each entry: { tag, name, min, max, default, step }.
+axes:
+  - { tag: wght, name: Weight,       min: 200, max: 800, default: 400, step: 1 }
+  - { tag: opsz, name: Optical Size, min: 6,   max: 72,  default: 16,  step: 1 }
+
+# OpenType feature toggles. Leave empty [] to auto-detect; add entries to
+# override. Each: { tag, name, default }.
+features:
+  - { tag: liga, name: Standard Ligatures,      default: true  }
+  - { tag: dlig, name: Discretionary Ligatures, default: false }
+  - { tag: smcp, name: Small Caps,              default: false }
+  - { tag: onum, name: Old-style Numerals,      default: false }
+  - { tag: tnum, name: Tabular Numerals,        default: false }
+  - { tag: ss01, name: Stylistic Set 01,        default: false }
+
+# The sample text that loads into the specimen tester.
+sampleText: |
+  In the small hours of a Sunday in late autumn, when the city has stopped
+  pretending to be awake and the streetlights hum to themselves, you can
+  read a page slowly and feel the type breathe.
+
+# In-use gallery. Drop images into airlie/in-use/images/ via GitHub's
+# drag-drop and list them here. src is relative to /airlie/.
+# Each: { src, caption, credit }.
+inUse: []
+
+# Licensing tiers (shown on the Licensing page). Each gets its own Stripe
+# Buy Button; leave buyButtonId null to render a stub.
+licensing:
+  eulaUrl: null         # e.g. eula.pdf — shown as a download link when set
+  publishableKey: null  # one Stripe publishable key for all tiers
+  tiers:
+    - name: Desktop
+      price: "$24"
+      note: Single-user desktop license.
+      buyButtonId: null
+    - name: Web
+      price: "$48"
+      note: One domain, up to 100k monthly pageviews.
+      buyButtonId: null
+    - name: Family
+      price: "$96"
+      note: Desktop + Web, up to 5 users / 3 domains.
+      buyButtonId: null
+
+# About page.
+about:
+  bio: |
+    Short designer bio. Who you are, where you studied, what you make.
+  contact: null         # e.g. hello@example.com
+  pressUrl: null        # e.g. press.zip
+
+# Legacy single-tier Stripe block. If licensing.tiers is unset, this drives
+# the home-page buy CTA instead. Keep for one-tier forks.
+stripe:
+  buyButtonId: null
+  publishableKey: null
+  price: "$24"
+  licenseNote: Single-user desktop & web license. Family $48. Studio $120.
