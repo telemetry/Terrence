@@ -7,9 +7,51 @@ warm hue corridor and fair skin is not blown.
 """
 import colorsys
 import numpy as np
-from generate_master2 import LOOKS, process_look
+from generate_master2 import LOOKS, process_look, build_lut
 
 LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+def stress_checks(lk):
+    """Industry-grade conditioning checks on the baked cube and the
+    transform: monotonicity along matched axes, hue-sweep curvature
+    (clip corners read as banding; steepness alone is the look),
+    input-cast amplification vs the look's own neutral rendering,
+    and shadow noise amplification."""
+    errs = []
+    cube = build_lut(lk).reshape(32, 32, 32, 3)
+    rev = min(float(np.diff(cube[..., 0], axis=2).min()),
+              float(np.diff(cube[..., 1], axis=1).min()),
+              float(np.diff(cube[..., 2], axis=0).min()))
+    if rev < -1e-6:
+        errs.append(f"baked cube not monotone (min diff {rev:.4f})")
+
+    # smooth (C-infinity) hue circle: HSV sweeps have corners every 60deg
+    # that a steep print chain amplifies into false positives
+    for sat, val in ((0.6, 0.55), (0.35, 0.45)):
+        th = np.linspace(0, 2 * np.pi, 145)[:-1]
+        rgb = np.stack([val * (1 + sat * np.cos(th + ph)) / (1 + sat)
+                        for ph in (0, -2 * np.pi / 3, 2 * np.pi / 3)], axis=1)
+        out = process_look(rgb, lk)
+        curv = np.abs(np.diff(out, n=2, axis=0)).max()
+        if curv > 0.035:
+            errs.append(f"hue-sweep curvature {curv:.3f} at sat {sat}")
+
+    mono = lk["file"] in ("TerraM_09_Gravure.xmp", "TerraM_10_Vellum.xmp")
+    if not mono:
+        casts = np.array([[0.5, 0.47, 0.44], [0.44, 0.47, 0.5],
+                          [0.47, 0.5, 0.44], [0.5, 0.44, 0.47]])
+        greys = np.full((4, 3), 0.47)
+        d_out = process_look(casts, lk) - process_look(greys, lk)
+        amp = (d_out.max(axis=1) - d_out.min(axis=1)).max() / 0.06
+        if amp > 2.4:
+            errs.append(f"cast amplification {amp:.2f}x (>2.4x)")
+
+    xs = np.array([[0.02] * 3, [0.10] * 3])
+    ys = process_look(xs, lk) @ LUMA
+    slope = (ys[1] - ys[0]) / 0.08
+    if slope > 2.6:
+        errs.append(f"shadow slope {slope:.2f} (noise amplification)")
+    return errs
 
 def run():
     failures = []
@@ -56,6 +98,8 @@ def run():
                     err.append(f"{label} skin hue {hue:.0f}deg outside [5,55]")
             if float(skin_f @ LUMA) > 0.90:
                 err.append(f"fair skin luma {float(skin_f @ LUMA):.3f} blown")
+
+        err += stress_checks(lk)
 
         status = "PASS" if not err else "FAIL"
         print(f"{status}  {name}")

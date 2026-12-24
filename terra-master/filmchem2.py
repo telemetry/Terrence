@@ -173,8 +173,10 @@ def _spectra_interp():
         _SPECTRA_LUT = np.double(np.load(
             os.path.join(DATA, "luts", "irradiance_xy_tc.npy")))
         v = np.linspace(0, 1, _SPECTRA_LUT.shape[0])
+        # linear, not cubic: cubic overshoot near the gamut rim produces
+        # non-monotone spectra -> density reversals in the baked cube
         _SPECTRA_INTERP = RegularGridInterpolator(
-            (v, v), _SPECTRA_LUT, method="cubic", bounds_error=False, fill_value=None)
+            (v, v), _SPECTRA_LUT, method="linear", bounds_error=False, fill_value=None)
     return _SPECTRA_INTERP
 
 def _tri2quad(xy):
@@ -276,7 +278,7 @@ def _expose_film(lin, stock, p):
     raw_mid = (mid_spec @ stock.sensitivity)[0]
     raw = raw / np.fmax(raw_mid, EPS)[None, :]
     raw = raw * 2.0 ** p.get("ev_offset", 0.0)
-    return np.log10(np.fmax(raw, 0.0) + EPS), raw_mid
+    return np.log10(_soft_floor(raw)), raw_mid
 
 _BALANCE_CACHE = {}
 
@@ -322,12 +324,19 @@ def solve_print_balance(stock, prnt, p, target=0.184):
     _BALANCE_CACHE[key] = (cc, ev)
     return cc, ev
 
+def _soft_floor(raw, f=1e-4):
+    """Smooth exposure floor: identity for raw >> f, approaches f near zero.
+    Replaces a hard epsilon clamp (whose kink reads as banding at the
+    gamut rim once a steep print curve amplifies it)."""
+    r = np.fmax(raw, 0.0)
+    return r + f * np.exp(-r / f)
+
 def _neg_to_print_lograw(density_cmy, stock, prnt, p, cc, ev):
     light = enlarger_light(cc)
     D_spec = density_cmy @ stock.channel_density.T + stock.base_density[None, :]
     raw = (10.0 ** (-D_spec) * light[None, :]) @ prnt.sensitivity
     raw = raw * 2.0 ** (ev + p.get("print_exposure_ev", 0.0))
-    return np.log10(np.fmax(raw, 0.0) + EPS)
+    return np.log10(_soft_floor(raw))
 
 def solve_print_gamma(stock, prnt, p, keep=0.12):
     """Two-point timing. The mid-grey solve anchors one point; this balances
@@ -408,25 +417,30 @@ def _view(density_cmy, medium, glare_percent=0.0):
     return rgb
 
 def soft_gamut_compress(rgb):
-    """Pull out-of-gamut chroma softly toward luma; soft-clip overshoot."""
+    """Pull out-of-gamut chroma smoothly toward luma.
+
+    `need` = how much of the available chroma headroom the pixel uses
+    (1.0 = exactly on the gamut boundary). The response is C^1-smooth
+    everywhere — identity below 75% of the boundary, then a rational
+    rolloff that approaches an asymptote just inside the boundary — so
+    adjacent hues/levels never land on different sides of a hard clip
+    (that discontinuity is what reads as banding in skies)."""
     Y = (rgb @ np.array([0.2126, 0.7152, 0.0722]))[:, None]
     d = rgb - Y
-    # distance beyond gamut along the chroma direction
-    t = np.ones_like(rgb[:, :1])
     with np.errstate(divide="ignore", invalid="ignore"):
         t_hi = np.where(d > 1e-9, (1.0 - Y) / d, np.inf)
         t_lo = np.where(d < -1e-9, (0.0 - Y) / d, np.inf)
-    t_max = np.minimum(t_hi, t_lo).min(axis=1, keepdims=True)
-    t_max = np.fmax(t_max, 1e-6)
-    # smooth compression: full chroma where it fits, roll off beyond 85%
-    s = np.fmin(t_max, 1.0 / np.fmax(1e-6, 1.0))
+    t_max = np.fmax(np.minimum(t_hi, t_lo).min(axis=1, keepdims=True), 1e-6)
     need = 1.0 / t_max                       # >1 means out of gamut
-    scale = np.where(need > 0.85, 0.85 + 0.15 * np.tanh((need - 0.85) / 0.15), need)
-    scale = np.fmin(scale / np.fmax(need, 1e-6), 1.0)
+    t0, lim = 0.75, 0.995                    # knee start, asymptote
+    x = np.fmax(need - t0, 0.0)
+    span = lim - t0
+    mapped = t0 + span * x / (x + span)      # Reinhard-style, C^1 at knee
+    scale = np.where(need > t0, mapped / np.fmax(need, 1e-6), 1.0)
     out = Y + d * scale
     return np.clip(out, 0.0, 1.0)
 
-def process_color(rgb_srgb, p):
+def process_color(rgb_srgb, p, _nested=False):
     stock = profile(p["stock"])
     lin = srgb_to_linear(rgb_srgb)
     lin = lin * np.asarray(p.get("wb", [1.0, 1.0, 1.0]))
@@ -455,4 +469,24 @@ def process_color(rgb_srgb, p):
         out = _view(dens_print, prnt, glare_percent=p.get("glare", 0.0))
 
     out = soft_gamut_compress(np.nan_to_num(out))
-    return linear_to_srgb(out)
+    enc = linear_to_srgb(out)
+
+    # Neutral-cast limiter (the "greyscale neutrality" axis every serious
+    # print emulation ships): a raw negative->print chain amplifies small
+    # input casts by its full system gamma, which turns a phone's subtle
+    # white-balance drift lurid. Compress the response to INPUT chroma
+    # near the neutral axis while leaving the look's own neutral rendering
+    # (warm paper white, split blacks) and real colors untouched.
+    cl = p.get("cast_limit", 1.0)
+    if cl < 1.0 and not _nested:
+        g = np.linspace(0.0, 1.0, 65)
+        ramp = process_color(np.stack([g] * 3, axis=1), p, _nested=True)
+        Yl = np.clip(srgb_to_linear(rgb_srgb) @ np.array([0.2126, 0.7152, 0.0722]),
+                     0.0, 1.0)
+        g_in = linear_to_srgb(Yl)
+        neutral = np.stack([np.interp(g_in, g, ramp[:, i]) for i in range(3)],
+                           axis=1)
+        c_in = rgb_srgb.max(axis=1) - rgb_srgb.min(axis=1)
+        w = cl + (1.0 - cl) * np.clip(c_in / 0.25, 0.0, 1.0) ** 0.8
+        enc = neutral + (enc - neutral) * w[:, None]
+    return enc

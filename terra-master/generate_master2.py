@@ -56,7 +56,7 @@ LOOKS = [
         params=dict(stock="kodak_portra_400", print="kodak_portra_endura",
                     dir_amount=0.85, highlight_expand=1.38, shadow_expand=1.10,
                     print_mid_target=0.195, trim_cc=[0.0, -1.5, -6.5],
-                    glare=0.12),
+                    cast_limit=0.6, glare=0.12),
     ),
     dict(
         file="TerraM_02_Meridian.xmp", name="TerraM 02 — Meridian",
@@ -66,7 +66,7 @@ LOOKS = [
                     dir_amount=0.7, ev_offset=0.05,
                     highlight_expand=1.38, shadow_expand=1.08,
                     print_mid_target=0.21, trim_cc=[0.0, -3.0, -10.0],
-                    glare=0.12),
+                    cast_limit=0.62, glare=0.12),
     ),
     # ----- documentary family -----
     dict(
@@ -77,7 +77,7 @@ LOOKS = [
         params=dict(stock="kodak_vision3_250d", print="kodak_2383",
                     dir_amount=0.9, highlight_expand=1.55, shadow_expand=1.10,
                     print_mid_target=0.195, trim_cc=[0.0, -0.3, -1.0],
-                    gamma_keep=0.05, glare=0.5),
+                    gamma_keep=0.05, cast_limit=0.7, glare=0.5),
     ),
     dict(
         file="TerraM_04_Glasshouse.xmp", name="TerraM 04 — Glasshouse",
@@ -88,7 +88,7 @@ LOOKS = [
                     dir_amount=0.8, ev_offset=0.5,
                     highlight_expand=1.28, shadow_expand=1.02,
                     print_mid_target=0.22, trim_cc=[0.0, 1.0, 3.5],
-                    glare=0.12),
+                    cast_limit=0.6, glare=0.12),
     ),
     # ----- cinematic family -----
     dict(
@@ -100,7 +100,7 @@ LOOKS = [
                     dir_amount=0.95, wb=[0.985, 1.0, 1.03],
                     highlight_expand=1.5, shadow_expand=1.12,
                     print_mid_target=0.19, trim_cc=[0.0, -0.4, -1.2],
-                    gamma_keep=0.03, glare=0.5),
+                    gamma_keep=0.03, cast_limit=0.7, glare=0.5),
     ),
     dict(
         file="TerraM_06_Ember.xmp", name="TerraM 06 — Ember",
@@ -109,7 +109,7 @@ LOOKS = [
         params=dict(stock="kodak_ektar_100", print="kodak_2393",
                     dir_amount=1.0, highlight_expand=1.38, shadow_expand=1.12,
                     print_mid_target=0.175, trim_cc=[0.0, -1.0, -3.0],
-                    glare=0.5),
+                    cast_limit=0.7, glare=0.5),
     ),
     # ----- vivid family -----
     dict(
@@ -120,7 +120,7 @@ LOOKS = [
         params=dict(stock="fujifilm_velvia_100",
                     ev_offset=-0.3,
                     highlight_expand=1.1, shadow_expand=1.03,
-                    trim_pos=[0.0, 0.0, 0.0], glare=0.45),
+                    trim_pos=[0.0, 0.0, 0.0], cast_limit=0.9, glare=0.45),
     ),
     dict(
         file="TerraM_08_Slate.xmp", name="TerraM 08 — Slate",
@@ -131,7 +131,7 @@ LOOKS = [
                     dir_amount=0.85, silver_retention=0.85,
                     highlight_expand=1.22, shadow_expand=1.08,
                     print_mid_target=0.215, trim_cc=[0.0, 0.5, 2.0],
-                    glare=0.5),
+                    cast_limit=0.8, glare=0.5),
     ),
     # ----- monochrome family (v3 parametric engine) -----
     V3_BY_FILE["TerraM_09_Gravure.xmp"],
@@ -146,11 +146,46 @@ def process_look(rgb, look):
         return F.process(rgb, look["params"])
     return F2.process_color(rgb, dict(look["params"]))
 
+def sanitize_cube(samples, grid=GRID):
+    """Monotone post-conditioning (standard LUT sanitization): enforce that
+    each output channel is non-decreasing along its own input axis, which
+    the photochemical transform guarantees everywhere except tiny spectral-
+    data artifacts in the extreme violet corner. Isotonic (PAV) regression
+    finds the closest monotone sequence, so corrections stay small and
+    centered; the look is untouched elsewhere.
+    Returns (samples, max_correction)."""
+    def pav(y):
+        # pool-adjacent-violators: closest non-decreasing sequence (L2)
+        vals = list(y); wts = [1.0] * len(vals)
+        i = 0
+        while i < len(vals) - 1:
+            if vals[i] > vals[i + 1] + 1e-12:
+                m = (vals[i] * wts[i] + vals[i + 1] * wts[i + 1]) / (wts[i] + wts[i + 1])
+                vals[i:i + 2] = [m]; wts[i:i + 2] = [wts[i] + wts[i + 1]]
+                if i > 0:
+                    i -= 1
+            else:
+                i += 1
+        return np.repeat(vals, np.int64(wts))
+
+    cube = samples.reshape(grid, grid, grid, 3).copy()   # [b, g, r, ch]
+    before = cube.copy()
+    for ch, ax in ((0, 2), (1, 1), (2, 0)):              # R/r, G/g, B/b
+        c = np.moveaxis(cube[..., ch], ax, -1).copy()
+        flat = c.reshape(-1, grid)
+        bad = np.where((np.diff(flat, axis=1) < -1e-9).any(axis=1))[0]
+        for j in bad:
+            flat[j] = pav(flat[j])
+        cube[..., ch] = np.moveaxis(flat.reshape(c.shape), -1, ax)
+    return cube.reshape(-1, 3), float(np.abs(cube - before).max())
+
 def build_lut(look, grid=GRID):
     axis = np.linspace(0.0, 1.0, grid)
     b, g, r = np.meshgrid(axis, axis, axis, indexing="ij")
     rgb = np.stack([r.ravel(), g.ravel(), b.ravel()], axis=1)  # r fastest
-    return process_look(rgb, look)
+    samples, corr = sanitize_cube(process_look(rgb, look), grid)
+    assert corr < 0.05, f"{look['name']}: sanitize correction {corr:.3f} too large"
+    return samples
 
 def write_profile(look):
     samples = build_lut(look)

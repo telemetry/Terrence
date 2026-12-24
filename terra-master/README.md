@@ -129,7 +129,10 @@ The *spatial* layer of the film look cannot live in a profile:
 - `data/spektrafilm/` — measured spectral data (CC BY-SA 4.0, Andrea
   Volpato).
 - `test_engine2.py` — numeric acceptance for the shipped looks
-  (monotonicity, grey tracking, mid/white/black aims, skin protection)
+  (monotonicity, grey tracking, mid/white/black aims, skin protection),
+  plus the conditioning stress suite the industry's best LUTs are held
+  to: baked-cube monotonicity, hue-sweep curvature (no clip corners that
+  band in skies), input-cast amplification limits, shadow-noise slope
   — run before any bake.
 - `validate_master.py` — decodes every shipped .xmp and compares against
   a fresh engine render (≤ 1 LSB).
