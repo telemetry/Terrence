@@ -390,9 +390,22 @@ def _print_through(density_cmy, stock, prnt, p):
     log_raw_print = _neg_to_print_lograw(density_cmy, stock, prnt, p, cc, ev)
 
     keep = p.get("gamma_keep", 0.12)
+    gain, lr_mid = solve_print_gamma(stock, prnt, p, keep=min(keep, 0.9999))
     if keep < 1.0:
-        gain, lr_mid = solve_print_gamma(stock, prnt, p, keep=keep)
         log_raw_print = lr_mid + (log_raw_print - lr_mid) * gain[None, :]
+
+    # shadow dodge: the printer holds back deep-shadow exposure so it stays
+    # on the paper's working range instead of pinning at Dmax (what a lab
+    # does by dodging, and what print stocks' long shoulders do in reality
+    # more gently than our digitized curves). Reinhard knee on the dark
+    # side of the mid anchor; asymptote = knee + 1/dodge.
+    dodge = p.get("shadow_dodge", 0.0)
+    if dodge:
+        d = log_raw_print - lr_mid          # >0 = darker than mid on print
+        knee = 0.18
+        x = np.fmax(d - knee, 0.0)
+        log_raw_print = lr_mid + np.where(
+            d > knee, knee + x / (1.0 + dodge * x), d)
 
     return develop(log_raw_print, prnt, None)   # print stocks: no DIR couplers
 
@@ -445,6 +458,12 @@ def process_color(rgb_srgb, p, _nested=False):
     lin = srgb_to_linear(rgb_srgb)
     lin = lin * np.asarray(p.get("wb", [1.0, 1.0, 1.0]))
     lin = expand_scene(lin, p)
+    # taking-lens veiling flare: a real camera lens adds a small uniform
+    # veil, which is what keeps deep shadows up on the negative's toe
+    # instead of collapsing onto its floor (shadow separation on the print)
+    flare = p.get("scene_flare", 0.0)
+    if flare:
+        lin = lin + flare
 
     positive = stock.type == "positive"
     p["_M_dir"] = dir_matrix(p.get("dir_amount", 1.0), positive=positive)

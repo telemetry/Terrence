@@ -54,9 +54,9 @@ LOOKS = [
              "simulated spectrally from measured emulsion data: creamy "
              "golden highlights, soft paper white, skin first.",
         params=dict(stock="kodak_portra_400", print="kodak_portra_endura",
-                    dir_amount=0.85, highlight_expand=1.38, shadow_expand=1.10,
+                    dir_amount=0.85, highlight_expand=1.38, shadow_expand=1.0,
                     print_mid_target=0.195, trim_cc=[0.0, -1.5, -6.5],
-                    cast_limit=0.6, glare=0.12),
+                    cast_limit=0.6, shadow_dodge=1.2, scene_flare=0.003, glare=0.12),
     ),
     dict(
         file="TerraM_02_Meridian.xmp", name="TerraM 02 — Meridian",
@@ -64,9 +64,9 @@ LOOKS = [
              "light, sunny yellows, a consumer shoulder that blooms early.",
         params=dict(stock="kodak_gold_200", print="kodak_portra_endura",
                     dir_amount=0.7, ev_offset=0.05,
-                    highlight_expand=1.38, shadow_expand=1.08,
+                    highlight_expand=1.38, shadow_expand=1.0,
                     print_mid_target=0.21, trim_cc=[0.0, -3.0, -10.0],
-                    cast_limit=0.62, glare=0.12),
+                    cast_limit=0.62, shadow_dodge=1.2, scene_flare=0.003, glare=0.12),
     ),
     # ----- documentary family -----
     dict(
@@ -75,9 +75,9 @@ LOOKS = [
              "to Kodak 2383, the reference release-print chain: honest "
              "color, firm blacks, teal shadow / warm highlight split.",
         params=dict(stock="kodak_vision3_250d", print="kodak_2383",
-                    dir_amount=0.9, highlight_expand=1.55, shadow_expand=1.10,
+                    dir_amount=0.9, highlight_expand=1.55, shadow_expand=1.0,
                     print_mid_target=0.195, trim_cc=[0.0, -0.3, -1.0],
-                    gamma_keep=0.05, cast_limit=0.7, glare=0.5),
+                    gamma_keep=0.05, cast_limit=0.7, shadow_dodge=1.4, scene_flare=0.004, glare=0.5),
     ),
     dict(
         file="TerraM_04_Glasshouse.xmp", name="TerraM 04 — Glasshouse",
@@ -86,9 +86,9 @@ LOOKS = [
              "shadows, mint greens, gentle skin. High-key.",
         params=dict(stock="fujifilm_pro_400h", print="fujifilm_crystal_archive_typeii",
                     dir_amount=0.8, ev_offset=0.5,
-                    highlight_expand=1.28, shadow_expand=1.02,
+                    highlight_expand=1.28, shadow_expand=1.0,
                     print_mid_target=0.22, trim_cc=[0.0, 1.0, 3.5],
-                    cast_limit=0.6, glare=0.12),
+                    cast_limit=0.6, shadow_dodge=1.0, scene_flare=0.003, glare=0.12),
     ),
     # ----- cinematic family -----
     dict(
@@ -98,18 +98,18 @@ LOOKS = [
              "after dark, moody daylight.",
         params=dict(stock="kodak_vision3_500t", print="kodak_2383",
                     dir_amount=0.95, wb=[0.985, 1.0, 1.03],
-                    highlight_expand=1.5, shadow_expand=1.12,
+                    highlight_expand=1.5, shadow_expand=1.0,
                     print_mid_target=0.19, trim_cc=[0.0, -0.4, -1.2],
-                    gamma_keep=0.03, cast_limit=0.7, glare=0.5),
+                    gamma_keep=0.03, cast_limit=0.7, shadow_dodge=1.5, scene_flare=0.0045, glare=0.5),
     ),
     dict(
         file="TerraM_06_Ember.xmp", name="TerraM 06 — Ember",
         desc="Dense and timeless. Ektar 100 through high-contrast 2393 "
              "print film: deep blacks, rich glowing reds, painterly weight.",
         params=dict(stock="kodak_ektar_100", print="kodak_2393",
-                    dir_amount=1.0, highlight_expand=1.38, shadow_expand=1.12,
+                    dir_amount=1.0, highlight_expand=1.38, shadow_expand=1.0,
                     print_mid_target=0.175, trim_cc=[0.0, -1.0, -3.0],
-                    cast_limit=0.7, glare=0.5),
+                    cast_limit=0.7, shadow_dodge=1.8, scene_flare=0.0055, glare=0.5),
     ),
     # ----- vivid family -----
     dict(
@@ -119,8 +119,8 @@ LOOKS = [
              "No print stage — the slide is the look.",
         params=dict(stock="fujifilm_velvia_100",
                     ev_offset=-0.3,
-                    highlight_expand=1.1, shadow_expand=1.03,
-                    trim_pos=[0.0, 0.0, 0.0], cast_limit=0.9, glare=0.45),
+                    highlight_expand=1.1, shadow_expand=1.0,
+                    trim_pos=[0.0, 0.0, 0.0], cast_limit=0.9, scene_flare=0.0022, glare=0.45),
     ),
     dict(
         file="TerraM_08_Slate.xmp", name="TerraM 08 — Slate",
@@ -129,9 +129,9 @@ LOOKS = [
              "density. Hard light, concrete, winter.",
         params=dict(stock="kodak_vision3_250d", print="kodak_2383",
                     dir_amount=0.85, silver_retention=0.85,
-                    highlight_expand=1.22, shadow_expand=1.08,
+                    highlight_expand=1.22, shadow_expand=1.0,
                     print_mid_target=0.215, trim_cc=[0.0, 0.5, 2.0],
-                    cast_limit=0.8, glare=0.5),
+                    cast_limit=0.8, shadow_dodge=1.6, scene_flare=0.005, glare=0.5),
     ),
     # ----- monochrome family (v3 parametric engine) -----
     V3_BY_FILE["TerraM_09_Gravure.xmp"],
