@@ -1,0 +1,325 @@
+/* Copyright © 2026 Terrence Gillespie. All rights reserved.
+   All ideas and prototypes remain the intellectual property of Terrence Gillespie. */
+
+/* ——————————————————————————————————————
+   GlyphSketch — dedicated page
+   Self-contained: this folder can move to its own site unchanged.
+   —————————————————————————————————————— */
+
+:root {
+  --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Instrument Serif', 'Georgia', serif;
+  --font-mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+
+  --container-max: 960px;
+  --container-pad: 32px;
+  --radius: 20px;
+
+  --bg: #000000;
+  --bg-tile: #0b0b12;
+  --text-primary: rgba(255, 255, 255, 0.92);
+  --text-secondary: rgba(255, 255, 255, 0.64);
+  --text-tertiary: rgba(255, 255, 255, 0.45);
+  --border: rgba(255, 255, 255, 0.09);
+
+  /* Node colours, matching the app */
+  --node-corner: #3380ff;
+  --node-smooth: #33bf4d;
+  --node-asymmetric: #9966e6;
+  --node-disconnected: #e64d4d;
+  --accent: #ff9f0a; /* the app's selection colour */
+}
+
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  font-weight: 300;
+  line-height: 1.55;
+  background: var(--bg);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.2em;
+  transition: color 0.15s ease;
+}
+
+a:hover { color: #fff; }
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--container-pad);
+}
+
+/* Top bar */
+.topbar { padding: 28px 0 0; }
+
+.topbar .container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.back {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 10px 0; /* comfortable tap height */
+}
+
+.back:hover { color: #fff; }
+
+.badge {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 3px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Hero */
+.hero { padding-top: 72px; padding-bottom: 56px; }
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(3.25rem, 11vw, 7rem);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.15;
+  margin-top: 20px;
+  color: var(--text-primary);
+}
+
+.tagline em { color: var(--text-secondary); }
+
+.lede {
+  max-width: 38rem;
+  margin-top: 24px;
+  font-size: 1.0625rem;
+  color: var(--text-secondary);
+}
+
+.stack {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.stack li {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* Screenshots */
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-tile);
+}
+
+.shot figcaption {
+  margin-top: 12px;
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+}
+
+/* Sections */
+.section { padding-top: 88px; padding-bottom: 16px; }
+
+.shot + .section { padding-top: 88px; }
+.section + .shot { margin-top: 72px; }
+
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  margin-bottom: 28px;
+}
+
+/* Steps */
+.steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.steps li,
+.feature {
+  background: var(--bg-tile);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+}
+
+.step-num {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--accent);
+  margin-bottom: 28px;
+}
+
+.steps h3,
+.feature h3 {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  margin-bottom: 8px;
+}
+
+.steps p,
+.feature p {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* Features */
+.features {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.feature--wide { grid-column: 1 / -1; }
+
+.nodes {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-top: 20px;
+  font-size: 0.875rem;
+}
+
+.nodes li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.node {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1.5px solid #fff;
+}
+
+.node--corner { background: var(--node-corner); }
+.node--smooth { background: var(--node-smooth); border-radius: 50%; }
+.node--asymmetric { background: var(--node-asymmetric); border-radius: 4px; }
+.node--disconnected { background: var(--node-disconnected); transform: rotate(45deg) scale(0.85); }
+
+/* Export + status */
+.export {
+  max-width: 40rem;
+  font-size: 1.0625rem;
+  color: var(--text-secondary);
+}
+
+.export p + p { margin-top: 16px; }
+
+.export a { color: var(--text-primary); }
+
+.note {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
+}
+
+/* Footer */
+.site-footer { padding: 96px 0 48px; }
+
+.site-footer .container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.footer-top .back::after { content: ' \2192'; }
+
+.footer-meta {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-tertiary);
+  letter-spacing: 0.03em;
+}
+
+.footer-copyright {
+  font-size: 0.6875rem;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+  max-width: 44rem;
+}
+
+/* Smaller screens */
+@media (max-width: 820px) {
+  .steps { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 560px) {
+  :root { --container-pad: 20px; --radius: 16px; }
+  .hero { padding-top: 48px; padding-bottom: 40px; }
+  .section { padding-top: 64px; }
+  .section + .shot { margin-top: 56px; }
+  .steps, .features { grid-template-columns: 1fr; }
+  .step-num { margin-bottom: 14px; }
+  .shot img { border-radius: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

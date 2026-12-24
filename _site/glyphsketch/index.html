@@ -1,0 +1,144 @@
+<!-- Copyright © 2026 Terrence Gillespie. All rights reserved.
+     All ideas and prototypes remain the intellectual property of Terrence Gillespie. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GlyphSketch — sketch typeface glyphs on iPad</title>
+  <meta name="description" content="GlyphSketch is an iPad app for sketching and prototyping typeface glyphs with Apple Pencil, then exporting them to Glyphs.">
+  <meta property="og:title" content="GlyphSketch">
+  <meta property="og:description" content="Sketch typeface glyphs on iPad, then export to Glyphs.">
+  <meta property="og:image" content="assets/editor.png">
+  <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96">
+  <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png">
+  <link rel="preconnect" href="https://rsms.me/">
+  <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="container">
+      <a class="back" href="../">&larr; Terrence</a>
+      <span class="badge">Prototype</span>
+    </div>
+  </header>
+
+  <main>
+
+    <section class="hero container">
+      <h1 class="display">GlyphSketch</h1>
+      <p class="tagline">Sketch typeface glyphs on iPad, <em>then export to Glyphs.</em></p>
+      <p class="lede">Draw letterforms with Apple Pencil, on the go. Get a rough idea down as real bezier outlines, check it at text sizes, and carry on in Glyphs at your desk.</p>
+      <ul class="stack" aria-label="Built with">
+        <li>iPadOS</li>
+        <li>SwiftUI</li>
+        <li>PencilKit</li>
+      </ul>
+    </section>
+
+    <figure class="shot container">
+      <img src="assets/editor.png" width="2746" height="1908"
+           alt="The GlyphSketch editor on iPad: a lowercase n drawn as a bezier outline, with square corner nodes, round smooth nodes and one selected node showing its handles.">
+      <figcaption>The editor. Corner nodes are blue squares and smooth nodes are green circles, as in Glyphs.</figcaption>
+    </figure>
+
+    <section class="section container" aria-labelledby="how">
+      <h2 id="how" class="section-title">How it works</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-num">1</span>
+          <h3>Pick a letter</h3>
+          <p>Choose any letter, upper or lower case, and a reference style: sans, serif or rounded.</p>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <h3>Sketch over a reference</h3>
+          <p>A faint reference glyph and metric guides sit under the canvas. Sketch freely on top with Apple Pencil.</p>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <h3>Draw the outline</h3>
+          <p>Tap to place a corner, drag to pull out a curve. Close the path, add counters, adjust nodes and handles.</p>
+        </li>
+        <li>
+          <span class="step-num">4</span>
+          <h3>Preview and export</h3>
+          <p>See the glyph filled in at sizes from 12 to 144 pt, in light and dark, then export it to Glyphs.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section container" aria-labelledby="editor">
+      <h2 id="editor" class="section-title">A pen tool made for touch</h2>
+      <div class="features">
+        <article class="feature feature--wide">
+          <h3>Four node types</h3>
+          <p>Switch a node between types from a panel beside the canvas, or double-tap it to flip between corner and smooth.</p>
+          <ul class="nodes">
+            <li><span class="node node--corner" aria-hidden="true"></span>Corner</li>
+            <li><span class="node node--smooth" aria-hidden="true"></span>Smooth</li>
+            <li><span class="node node--asymmetric" aria-hidden="true"></span>Asymmetric</li>
+            <li><span class="node node--disconnected" aria-hidden="true"></span>Disconnected</li>
+          </ul>
+        </article>
+        <article class="feature">
+          <h3>Metric guides</h3>
+          <p>Baseline, x-height, cap height and descender lines, aligned to the reference glyph.</p>
+        </article>
+        <article class="feature">
+          <h3>Paths and counters</h3>
+          <p>Draw several paths in one glyph. Inner paths cut out counters, and an arrow shows each path&rsquo;s direction.</p>
+        </article>
+        <article class="feature">
+          <h3>Select, nudge, undo</h3>
+          <p>Lasso a group of nodes, nudge them a point at a time with the on-screen pad, and step back with undo and redo.</p>
+        </article>
+        <article class="feature">
+          <h3>Zoom in close</h3>
+          <p>Pinch to zoom and pan with two fingers, so one finger or the Pencil is always free to draw.</p>
+        </article>
+      </div>
+    </section>
+
+    <figure class="shot container">
+      <img src="assets/preview.png" width="2746" height="1908" loading="lazy"
+           alt="The GlyphSketch preview sheet showing the drawn lowercase n filled in black at 72, 96 and 144 point.">
+      <figcaption>Preview. The same outline, filled, at a run of sizes.</figcaption>
+    </figure>
+
+    <section class="section container" aria-labelledby="export">
+      <h2 id="export" class="section-title">Export to Glyphs</h2>
+      <div class="export">
+        <p>GlyphSketch is for the first rough pass, not the finished font. When a shape is worth keeping, export its outline and import it into <a href="https://glyphsapp.com" target="_blank" rel="noopener">Glyphs</a> on the Mac to space, refine and build out the family.</p>
+        <p class="note">Outlines are exported as SVG.</p>
+      </div>
+    </section>
+
+    <section class="section container" aria-labelledby="status">
+      <h2 id="status" class="section-title">Status</h2>
+      <div class="export">
+        <p>A working prototype and side project by Terrence Gillespie.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <a class="back" href="../projects/">More side projects</a>
+        <span class="footer-meta">2026</span>
+      </div>
+      <p class="footer-copyright">&copy; 2026 Terrence Gillespie. All ideas and prototypes remain the intellectual property of Terrence Gillespie. GlyphSketch is an independent project and is not affiliated with Glyphs.</p>
+    </div>
+  </footer>
+
+  <script data-goatcounter="https://terrence.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
