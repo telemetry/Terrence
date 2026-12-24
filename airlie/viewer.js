@@ -150,37 +150,67 @@
           <div><h2>Configure</h2><p>Live preview — changes update the page as you type.</p></div>
           <button type="button" id="edit-close" aria-label="Close editor">Close</button>
         </header>
+
+        <nav class="edit-drawer__tabs" role="tablist">
+          <button type="button" role="tab" data-tab="identity"  aria-selected="true">Identity</button>
+          <button type="button" role="tab" data-tab="specimen">Specimen</button>
+          <button type="button" role="tab" data-tab="in-use">In use</button>
+          <button type="button" role="tab" data-tab="licensing">Licensing</button>
+          <button type="button" role="tab" data-tab="about">About</button>
+          <button type="button" role="tab" data-tab="brand">Brand</button>
+          <button type="button" role="tab" data-tab="routing">Routing</button>
+        </nav>
+
         <div class="edit-drawer__body">
-          <fieldset>
-            <legend>Identity</legend>
+          <section class="edit-tab" data-tab-panel="identity">
             <label><span>Name</span><input data-field="name" type="text"></label>
             <label><span>Tagline</span><input data-field="tagline" type="text"></label>
             <label><span>Designer</span><input data-field="designer" type="text"></label>
             <label><span>Year</span><input data-field="year" type="number" min="1900" max="2100"></label>
-          </fieldset>
-          <fieldset>
-            <legend>Copy</legend>
-            <label><span>About paragraph</span><textarea data-field="spiel" rows="5"></textarea></label>
-            <label><span>Specimen sample</span><textarea data-field="sampleText" rows="4"></textarea></label>
-          </fieldset>
-          <fieldset>
-            <legend>Brand</legend>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="specimen" hidden>
+            <label><span>Specimen sample text</span><textarea data-field="sampleText" rows="5"></textarea></label>
+            <p class="fieldset-help">Shown on the Specimen page's main tester. Also seeds the waterfall's single line.</p>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="in-use" hidden>
+            <p class="fieldset-help">Commit the actual image files into <code>airlie/in-use/images/</code> via GitHub's drag-drop, then list them here. Paths are relative to <code>airlie/</code> (e.g. <code>in-use/images/poster.jpg</code>).</p>
+            <div data-array="inUse" class="row-editor" data-row-fields='[{"key":"src","label":"Path","type":"text","placeholder":"in-use/images/poster.jpg"},{"key":"caption","label":"Caption","type":"text"},{"key":"credit","label":"Credit","type":"text"}]'></div>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="licensing" hidden>
+            <label><span>EULA URL</span><input data-field="licensing.eulaUrl" type="text" placeholder="eula.pdf"></label>
+            <label><span>Stripe publishable key</span><input data-field="licensing.publishableKey" type="text" placeholder="pk_live_…"></label>
+            <p class="fieldset-help">One publishable key is reused across all tier Buy Buttons.</p>
+            <h4 class="row-editor__title">Tiers</h4>
+            <div data-array="licensing.tiers" class="row-editor" data-row-fields='[{"key":"name","label":"Name","type":"text"},{"key":"price","label":"Price","type":"text","placeholder":"$24"},{"key":"note","label":"Note","type":"text"},{"key":"buyButtonId","label":"Buy button ID","type":"text","placeholder":"buy_btn_…"}]'></div>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="about" hidden>
+            <label><span>About blurb</span><textarea data-field="spiel" rows="5"></textarea></label>
+            <label><span>Designer bio</span><textarea data-field="about.bio" rows="5"></textarea></label>
+            <label><span>Contact email</span><input data-field="about.contact" type="text" placeholder="hello@example.com"></label>
+            <label><span>Press kit URL</span><input data-field="about.pressUrl" type="text" placeholder="press.zip"></label>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="brand" hidden>
             <label class="row"><span>Accent colour</span><input data-field="accent" type="color"></label>
-          </fieldset>
-          <fieldset>
-            <legend>Routing</legend>
+            <p class="fieldset-help">Lightness is auto-clamped for both themes to keep WCAG contrast.</p>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="routing" hidden>
             <label class="row"><span>Single-page scroll</span><input data-field="singlePage" type="checkbox"></label>
-            <p class="fieldset-help">On: one long scroll. Off: real multi-page.</p>
-          </fieldset>
-          <fieldset>
-            <legend>Stripe (legacy single tier)</legend>
-            <p class="fieldset-help">For 3-tier licensing, edit <code>licensing.tiers</code> in <code>config.yml</code>.</p>
+            <p class="fieldset-help">On: one long scroll. Off: real multi-page. Change takes effect on next reload.</p>
+            <h4 class="row-editor__title">Stripe (legacy single tier)</h4>
+            <p class="fieldset-help">For 3-tier licensing, use the Licensing tab. This block only drives the home CTA for one-tier forks.</p>
             <label><span>Buy button ID</span><input data-field="stripe.buyButtonId" type="text" placeholder="buy_btn_…"></label>
             <label><span>Publishable key</span><input data-field="stripe.publishableKey" type="text" placeholder="pk_live_…"></label>
             <label><span>Price label</span><input data-field="stripe.price" type="text" placeholder="$24"></label>
             <label><span>License note</span><textarea data-field="stripe.licenseNote" rows="2"></textarea></label>
-          </fieldset>
+          </section>
         </div>
+
         <footer class="edit-drawer__foot">
           <button type="button" class="edit-save" id="edit-copy">Copy config.yml</button>
           <p class="edit-help">Paste the result over <code>airlie/config.yml</code> on GitHub and commit.</p>
@@ -376,6 +406,14 @@
 
     if (new URLSearchParams(location.search).get('edit') === '1') open();
 
+    // Tab switching.
+    const tabs = drawer.querySelectorAll('[data-tab]');
+    const panels = drawer.querySelectorAll('[data-tab-panel]');
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach(p => { p.hidden = p.dataset.tabPanel !== tab.dataset.tab; });
+    }));
+
     // Dotted-path get/set.
     const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
     function setPath(obj, path, value) {
@@ -397,12 +435,17 @@
         document.title = `${v} — ${pageTitle(page)}`;
       },
       'tagline':  v => setText('tagline', v),
-      'designer': v => setText('designer', v),
-      'year':     v => setText('year', v),
-      'spiel':    v => setText('spiel-body', v),
+      'designer': v => { setText('designer', v); setText('about-designer', v); },
+      'year':     v => { setText('year', v); setText('about-year', v); },
+      'spiel':    v => { setText('spiel-body', v); setText('about-spiel', v); },
       'sampleText': v => setText('sample', v),
       'accent': v => window.__airlieSetAccent?.(v, true),
-      'singlePage': v => { /* needs reload to take effect; drawer prompts */ },
+      'singlePage': v => { /* needs reload to take effect */ },
+      'about.bio':      () => window.__airlieRenderAbout?.(),
+      'about.contact':  () => window.__airlieRenderAbout?.(),
+      'about.pressUrl': () => window.__airlieRenderAbout?.(),
+      'licensing.eulaUrl':        () => window.__airlieRenderLicensing?.(),
+      'licensing.publishableKey': () => window.__airlieRenderLicensing?.(),
       'stripe.price':       v => setText('price', v),
       'stripe.licenseNote': v => setText('license-note', v),
       'stripe.buyButtonId':    () => window.__airlieMountStripe?.(),
@@ -432,6 +475,9 @@
       });
     });
 
+    // Array row editors: inUse, licensing.tiers, …
+    drawer.querySelectorAll('[data-array]').forEach(host => mountRowEditor(host, T));
+
     // Copy config.yml.
     document.getElementById('edit-copy')?.addEventListener('click', async function () {
       try {
@@ -446,6 +492,98 @@
         console.log(generateConfigYaml(T));
       }
     });
+  }
+
+  // ---------- Row editor for arrays in config.yml ----------
+  //
+  // Driven by two data-* attributes on the host element:
+  //   data-array="dotted.path"            → where in T to read/write the array
+  //   data-row-fields='[{...}, ...]'      → per-row inputs: { key, label, type?, placeholder? }
+  //
+  // The editor renders one row per item + an Add button. Edits mutate T in
+  // place and run the array's preview hook, so the on-page section updates
+  // without a reload. The actual persistence happens when the user clicks
+  // Copy config.yml and pastes it into the repo.
+
+  const ARRAY_HOOKS = {
+    'inUse':            () => { window.__airlieRenderInUse?.(); window.__airlieRenderHomeInUse?.(); },
+    'licensing.tiers':  () => window.__airlieRenderLicensing?.(),
+  };
+
+  function mountRowEditor(host, T) {
+    const path = host.dataset.array;
+    let fields = [];
+    try { fields = JSON.parse(host.dataset.rowFields || '[]'); } catch {}
+    const getPath = (obj, p) => p.split('.').reduce((o, k) => o?.[k], obj);
+    const setPath = (obj, p, v) => {
+      const parts = p.split('.');
+      let cur = obj;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (cur[parts[i]] == null || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+        cur = cur[parts[i]];
+      }
+      cur[parts[parts.length - 1]] = v;
+    };
+
+    const arr = getPath(T, path) || [];
+    setPath(T, path, arr);
+
+    function render() {
+      host.innerHTML = '';
+      if (!arr.length) {
+        const empty = document.createElement('p');
+        empty.className = 'row-editor__empty';
+        empty.textContent = 'No entries yet.';
+        host.appendChild(empty);
+      }
+      arr.forEach((item, idx) => host.appendChild(renderRow(item, idx)));
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'row-editor__add';
+      add.textContent = '+ Add';
+      add.addEventListener('click', () => {
+        const blank = {};
+        fields.forEach(f => { blank[f.key] = ''; });
+        arr.push(blank);
+        render();
+        ARRAY_HOOKS[path]?.();
+      });
+      host.appendChild(add);
+    }
+
+    function renderRow(item, idx) {
+      const row = document.createElement('div');
+      row.className = 'row-editor__row';
+      const inputs = document.createElement('div');
+      inputs.className = 'row-editor__inputs';
+      fields.forEach(f => {
+        const label = document.createElement('label');
+        label.className = 'row-editor__field';
+        const value = item[f.key] ?? '';
+        label.innerHTML = `<span>${esc(f.label)}</span><input type="${f.type || 'text'}" value="${esc(value)}" placeholder="${esc(f.placeholder || '')}">`;
+        const input = label.querySelector('input');
+        input.addEventListener('input', () => {
+          item[f.key] = input.value;
+          ARRAY_HOOKS[path]?.();
+        });
+        inputs.appendChild(label);
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'row-editor__remove';
+      remove.setAttribute('aria-label', 'Remove this entry');
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', () => {
+        arr.splice(idx, 1);
+        render();
+        ARRAY_HOOKS[path]?.();
+      });
+      row.appendChild(inputs);
+      row.appendChild(remove);
+      return row;
+    }
+
+    render();
   }
 
   function generateConfigYaml(T) {
@@ -470,18 +608,25 @@
     initLegacyBuyCTA(T);
 
     // Hero in-use strip (first 2 images).
-    const strip = document.getElementById('hero-in-use');
-    if (strip && T.inUse?.length) {
-      strip.innerHTML = T.inUse.slice(0, 2).map(item => `
-        <figure class="hero-in-use__item">
-          <img src="${esc(airlieUrl(item.src))}" alt="${esc(item.caption || '')}" loading="lazy">
-          ${item.caption ? `<figcaption>${esc(item.caption)}</figcaption>` : ''}
-        </figure>
-      `).join('');
-      strip.hidden = false;
-    }
+    renderHomeInUseStrip(T, base);
+
+    // Expose a re-render for the drawer in-use editor.
+    window.__airlieRenderHomeInUse = () => renderHomeInUseStrip(T, base);
 
     if (T.singlePage) await injectSections(T, base);
+  }
+
+  function renderHomeInUseStrip(T, base) {
+    const strip = document.getElementById('hero-in-use');
+    if (!strip) return;
+    if (!T.inUse?.length) { strip.innerHTML = ''; strip.hidden = true; return; }
+    strip.innerHTML = T.inUse.slice(0, 2).map(item => `
+      <figure class="hero-in-use__item">
+        <img src="${esc(airlieUrl(item.src))}" alt="${esc(item.caption || '')}" loading="lazy">
+        ${item.caption ? `<figcaption>${esc(item.caption)}</figcaption>` : ''}
+      </figure>
+    `).join('');
+    strip.hidden = false;
   }
 
   async function injectSections(T, base) {
@@ -994,28 +1139,40 @@
 
   // ---------- In-use carousel ----------
   function initInUse(T) {
-    const rail = document.getElementById('in-use-rail');
-    const empty = document.getElementById('in-use-empty');
-    if (!rail) return;
+    render();
+    window.__airlieRenderInUse = render;
 
-    if (!T.inUse || !T.inUse.length) {
-      if (empty) empty.hidden = false;
-      rail.hidden = true;
-      return;
+    function render() {
+      const rail = document.getElementById('in-use-rail');
+      const empty = document.getElementById('in-use-empty');
+      if (!rail) return;
+
+      if (!T.inUse || !T.inUse.length) {
+        if (empty) empty.hidden = false;
+        rail.hidden = true;
+        rail.innerHTML = '';
+        return;
+      }
+      if (empty) empty.hidden = true;
+      rail.hidden = false;
+      rail.innerHTML = T.inUse.map(item => `
+        <figure class="in-use__slide">
+          <img src="${esc(airlieUrl(item.src))}" alt="${esc(item.caption || '')}" loading="lazy">
+          <figcaption>
+            ${item.caption ? `<span class="in-use__caption">${esc(item.caption)}</span>` : ''}
+            ${item.credit ? `<span class="in-use__credit">${esc(item.credit)}</span>` : ''}
+          </figcaption>
+        </figure>
+      `).join('');
     }
-    rail.innerHTML = T.inUse.map(item => `
-      <figure class="in-use__slide">
-        <img src="${esc(airlieUrl(item.src))}" alt="${esc(item.caption || '')}" loading="lazy">
-        <figcaption>
-          ${item.caption ? `<span class="in-use__caption">${esc(item.caption)}</span>` : ''}
-          ${item.credit ? `<span class="in-use__credit">${esc(item.credit)}</span>` : ''}
-        </figcaption>
-      </figure>
-    `).join('');
   }
 
   // ---------- Licensing ----------
   function initLicensing(T) {
+    render();
+    window.__airlieRenderLicensing = render;
+
+    function render() {
     const host = document.getElementById('licensing-tiers');
     if (!host) return;
     const L = T.licensing || {};
@@ -1068,21 +1225,27 @@
       if (L.eulaUrl) eulaSlot.innerHTML = `<a class="eula-link" href="${esc(airlieUrl(L.eulaUrl))}" download>Download EULA</a>`;
       else eulaSlot.innerHTML = `<span class="eula-empty">EULA download link appears when <code>licensing.eulaUrl</code> is set.</span>`;
     }
+    }
   }
 
   // ---------- About ----------
   function initAbout(T) {
-    setTextIf('about-spiel', T.spiel);
-    setTextIf('about-bio', T.about?.bio);
-    setTextIf('about-designer', T.designer);
-    setTextIf('about-year', T.year);
-    const contact = document.getElementById('about-contact');
-    if (contact && T.about?.contact) {
-      contact.innerHTML = `<a href="mailto:${esc(T.about.contact)}">${esc(T.about.contact)}</a>`;
-    }
-    const press = document.getElementById('about-press');
-    if (press && T.about?.pressUrl) {
-      press.innerHTML = `<a href="${esc(airlieUrl(T.about.pressUrl))}" download>Press kit</a>`;
+    render();
+    window.__airlieRenderAbout = render;
+
+    function render() {
+      setTextIf('about-spiel', T.spiel);
+      setTextIf('about-bio', T.about?.bio);
+      setTextIf('about-designer', T.designer);
+      setTextIf('about-year', T.year);
+      const contact = document.getElementById('about-contact');
+      if (contact) contact.innerHTML = T.about?.contact
+        ? `<a href="mailto:${esc(T.about.contact)}">${esc(T.about.contact)}</a>`
+        : '—';
+      const press = document.getElementById('about-press');
+      if (press) press.innerHTML = T.about?.pressUrl
+        ? `<a href="${esc(airlieUrl(T.about.pressUrl))}" download>Press kit</a>`
+        : '—';
     }
   }
 
