@@ -93,3 +93,31 @@ stripe:
   publishableKey: null
   price: "$24"
   licenseNote: Single-user desktop & web license. Family $48. Studio $120.
+
+# Email signup (optional). When endpoint is set, a signup form appears in
+# the site footer. Works with Buttondown, Formspree, and anything else that
+# accepts POST { email } and redirects. provider is just a label.
+emailSignup:
+  provider: null                  # buttondown | formspree | mailchimp
+  endpoint: null                  # e.g. https://buttondown.email/api/emails/embed-subscribe/foundry
+  placeholder: your@email.com
+  buttonLabel: Get updates
+  note: One email per release. No spam.
+
+# Analytics (optional). Privacy-respecting providers only; both load their
+# script from the provider's CDN and record page views without cookies.
+analytics:
+  provider: null                  # plausible | goatcounter
+  siteId: null                    # plausible: your domain (e.g. airlie.example.com)
+                                  # goatcounter: your subdomain (e.g. airlie)
+  scriptUrl: null                 # optional override for self-hosted builds
+
+# Open Graph card. When imageUrl is set, injected into every page's <meta>.
+# Use the drawer's "Download OG card" to generate a brand-accented PNG;
+# commit it to airlie/og/og.png and set imageUrl: og/og.png.
+og:
+  imageUrl: null                  # relative to airlie/ (e.g. og/og.png)
+  description: null               # defaults to tagline if null
+
+# Attribution: "Made with typejnr" link in the footer. Set to false to hide.
+madeWithTypejnr: true

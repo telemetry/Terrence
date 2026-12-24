@@ -49,6 +49,10 @@ window.typefaceReady = (async () => {
   data.licensing.tiers ??= [];
   data.about ??= {};
   data.stripe ??= {};
+  data.emailSignup ??= {};
+  data.analytics ??= {};
+  data.og ??= {};
+  data.madeWithTypejnr = data.madeWithTypejnr !== false;
   data.fallbackGoogleFont ??= null;
   data.singlePage = Boolean(data.singlePage);
 

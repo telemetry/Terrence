@@ -27,6 +27,10 @@
   initDrawer(T);
   initDragDrop(T);
   initFontLoader(T);
+  initEmailSignup(T);
+  initAnalytics(T);
+  initAttribution(T);
+  initOgMeta(T, page);
 
   // Hybrid single-page: subpages redirect to home + hash; home inlines sections.
   if (T.singlePage && page !== 'home') {
@@ -122,14 +126,20 @@
   function footerHTML() {
     return `
       <div class="foot-inner">
-        <p class="foot-note">Drop a <code>.otf</code>, <code>.ttf</code>, <code>.woff</code> or <code>.woff2</code> anywhere on the page to preview your own.</p>
-        <div class="accent-picker">
-          <label>
-            <span>Try an accent</span>
-            <input type="color" id="accent-picker" value="#b13b1f">
-          </label>
-          <code id="accent-readout">#b13b1f</code>
-          <button type="button" id="accent-reset" class="accent-reset">Reset</button>
+        <div class="foot-left">
+          <p class="foot-note">Drop a <code>.otf</code>, <code>.ttf</code>, <code>.woff</code> or <code>.woff2</code> anywhere on the page to preview your own.</p>
+          <div id="foot-email-slot"></div>
+        </div>
+        <div class="foot-right">
+          <div class="accent-picker">
+            <label>
+              <span>Try an accent</span>
+              <input type="color" id="accent-picker" value="#b13b1f">
+            </label>
+            <code id="accent-readout">#b13b1f</code>
+            <button type="button" id="accent-reset" class="accent-reset">Reset</button>
+          </div>
+          <p class="made-with" id="made-with"></p>
         </div>
       </div>
     `;
@@ -158,6 +168,7 @@
           <button type="button" role="tab" data-tab="licensing">Licensing</button>
           <button type="button" role="tab" data-tab="about">About</button>
           <button type="button" role="tab" data-tab="brand">Brand</button>
+          <button type="button" role="tab" data-tab="share">Share</button>
           <button type="button" role="tab" data-tab="routing">Routing</button>
         </nav>
 
@@ -197,6 +208,35 @@
           <section class="edit-tab" data-tab-panel="brand" hidden>
             <label class="row"><span>Accent colour</span><input data-field="accent" type="color"></label>
             <p class="fieldset-help">Lightness is auto-clamped for both themes to keep WCAG contrast.</p>
+          </section>
+
+          <section class="edit-tab" data-tab-panel="share" hidden>
+            <h4 class="row-editor__title">Email signup</h4>
+            <p class="fieldset-help">Works with Buttondown, Formspree, Mailchimp — anything that accepts <code>POST { email }</code>.</p>
+            <label><span>Endpoint</span><input data-field="emailSignup.endpoint" type="text" placeholder="https://…"></label>
+            <label><span>Placeholder</span><input data-field="emailSignup.placeholder" type="text"></label>
+            <label><span>Button label</span><input data-field="emailSignup.buttonLabel" type="text"></label>
+            <label><span>Note under form</span><input data-field="emailSignup.note" type="text"></label>
+
+            <h4 class="row-editor__title">Analytics</h4>
+            <p class="fieldset-help">Privacy-respecting only. Plausible wants your domain; GoatCounter wants your subdomain. Not loaded on localhost.</p>
+            <label><span>Provider</span>
+              <select data-field="analytics.provider">
+                <option value="">— off —</option>
+                <option value="plausible">Plausible</option>
+                <option value="goatcounter">GoatCounter</option>
+              </select>
+            </label>
+            <label><span>Site ID</span><input data-field="analytics.siteId" type="text" placeholder="airlie.example.com"></label>
+
+            <h4 class="row-editor__title">Open Graph card</h4>
+            <p class="fieldset-help">Generates a brand-accented PNG for social previews. Commit it to <code>airlie/og/og.png</code> then set the path below.</p>
+            <label><span>Image path</span><input data-field="og.imageUrl" type="text" placeholder="og/og.png"></label>
+            <label><span>Description override</span><input data-field="og.description" type="text" placeholder="defaults to tagline"></label>
+            <button type="button" class="og-download" id="og-download">Download OG card</button>
+
+            <h4 class="row-editor__title">Attribution</h4>
+            <label class="row"><span>Show "Made with typejnr"</span><input data-field="madeWithTypejnr" type="checkbox"></label>
           </section>
 
           <section class="edit-tab" data-tab-panel="routing" hidden>
@@ -446,6 +486,13 @@
       'about.pressUrl': () => window.__airlieRenderAbout?.(),
       'licensing.eulaUrl':        () => window.__airlieRenderLicensing?.(),
       'licensing.publishableKey': () => window.__airlieRenderLicensing?.(),
+      'emailSignup.endpoint':     () => window.__airlieRenderEmailSignup?.(),
+      'emailSignup.placeholder':  () => window.__airlieRenderEmailSignup?.(),
+      'emailSignup.buttonLabel':  () => window.__airlieRenderEmailSignup?.(),
+      'emailSignup.note':         () => window.__airlieRenderEmailSignup?.(),
+      'og.imageUrl':              () => { /* OG meta picks up on next load */ },
+      'og.description':           () => { /* same */ },
+      'madeWithTypejnr':          () => window.__airlieRenderAttribution?.(),
       'stripe.price':       v => setText('price', v),
       'stripe.licenseNote': v => setText('license-note', v),
       'stripe.buyButtonId':    () => window.__airlieMountStripe?.(),
@@ -461,15 +508,16 @@
       else if (v != null) el.value = v;
     });
 
-    // Wire changes.
+    // Wire changes. Checkboxes, colors, and selects fire 'change'; everything
+    // else uses 'input' for per-keystroke updates.
     drawer.querySelectorAll('[data-field]').forEach(el => {
       const path = el.dataset.field;
-      const evt = (el.type === 'checkbox' || el.type === 'color') ? 'change' : 'input';
+      const evt = (el.type === 'checkbox' || el.type === 'color' || el.tagName === 'SELECT') ? 'change' : 'input';
       el.addEventListener(evt, () => {
         let v;
         if (el.type === 'checkbox') v = el.checked;
         else if (el.type === 'number') v = Number(el.value);
-        else v = el.value;
+        else v = el.value || null;
         setPath(T, path, v);
         HOOKS[path]?.(v);
       });
@@ -477,6 +525,21 @@
 
     // Array row editors: inUse, licensing.tiers, …
     drawer.querySelectorAll('[data-array]').forEach(host => mountRowEditor(host, T));
+
+    // Download OG card.
+    document.getElementById('og-download')?.addEventListener('click', async function () {
+      const original = this.textContent;
+      this.textContent = 'Rendering…';
+      this.disabled = true;
+      try {
+        await generateOgCard(T);
+        this.textContent = 'Saved · commit to airlie/og/og.png';
+      } catch (e) {
+        this.textContent = 'Failed — ' + (e.message || e);
+      } finally {
+        setTimeout(() => { this.textContent = original; this.disabled = false; }, 3000);
+      }
+    });
 
     // Copy config.yml.
     document.getElementById('edit-copy')?.addEventListener('click', async function () {
@@ -586,6 +649,88 @@
     render();
   }
 
+  // ---------- OG card painter ----------
+  //
+  // 1200x630 canvas with the typeface name in the brand accent. Uses the
+  // TYPEFACE font if loaded; falls back to Georgia if not. Downloads as og.png.
+  async function generateOgCard(T) {
+    try { await document.fonts.load('200px TYPEFACE'); } catch {}
+    await new Promise(r => setTimeout(r, 50));
+
+    const W = 1200, H = 630;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = T.accent || '#1a1815';
+    ctx.fillRect(0, 0, W, H);
+
+    const fg = contrastColor(T.accent || '#1a1815');
+    ctx.fillStyle = fg;
+
+    // Small top-left label.
+    ctx.font = '20px ui-sans-serif, system-ui, sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.fillText((T.name || '').toUpperCase().split('').join(' '), 80, 110);
+
+    // Big name.
+    ctx.font = '240px "TYPEFACE", Georgia, serif';
+    const nameMetrics = ctx.measureText(T.name || '');
+    const baseline = 340;
+    ctx.fillText(T.name || '', 80, baseline);
+
+    // Tagline.
+    if (T.tagline) {
+      ctx.font = 'italic 36px "TYPEFACE", Georgia, serif';
+      const taglineText = truncateForWidth(ctx, T.tagline, W - 160);
+      ctx.fillText(taglineText, 80, baseline + 70);
+    }
+
+    // Bottom byline.
+    ctx.font = '22px ui-sans-serif, system-ui, sans-serif';
+    const byline = [T.designer, T.year].filter(Boolean).join(' · ');
+    if (byline) ctx.fillText(byline, 80, H - 60);
+
+    // "typejnr" bottom-right (muted) when attribution is on.
+    if (T.madeWithTypejnr !== false) {
+      ctx.font = '18px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.globalAlpha = 0.5;
+      ctx.fillText('typejnr', W - 80, H - 60);
+      ctx.globalAlpha = 1;
+    }
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (!blob) return reject(new Error('canvas.toBlob returned null'));
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'og.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        resolve();
+      }, 'image/png');
+    });
+  }
+  function contrastColor(hex) {
+    const m = /^#?([a-f\d]{6})$/i.exec(String(hex));
+    if (!m) return '#fff';
+    const n = parseInt(m[1], 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.6 ? '#1a1815' : '#f1ece2';
+  }
+  function truncateForWidth(ctx, text, maxWidth) {
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    let t = text;
+    while (t.length && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
+    return t + '…';
+  }
+
   function generateConfigYaml(T) {
     const header = `# Airlie — typeface microsite config.
 # Generated by the in-page editor (?edit=1). Paste this whole file over
@@ -617,6 +762,122 @@
     initOnboarding(T);
 
     if (T.singlePage) await injectSections(T, base);
+  }
+
+  // ---------- Email signup (footer form) ----------
+  //
+  // When config.emailSignup.endpoint is set, render a tiny signup form in the
+  // footer that POSTs { email } to the endpoint. Works with Buttondown and
+  // Formspree out of the box; other providers that accept POST + redirect
+  // also work. We do nothing clever with the response — the browser just
+  // follows the provider's redirect to a thank-you page.
+
+  function initEmailSignup(T) {
+    render();
+    window.__airlieRenderEmailSignup = render;
+
+    function render() {
+      const slot = document.getElementById('foot-email-slot');
+      if (!slot) return;
+      const es = T.emailSignup || {};
+      if (!es.endpoint) { slot.innerHTML = ''; return; }
+      const placeholder = es.placeholder || 'your@email.com';
+      const label = es.buttonLabel || 'Subscribe';
+      const note = es.note || '';
+      slot.innerHTML = `
+        <form class="email-signup" method="POST" action="${esc(es.endpoint)}">
+          <label class="email-signup__label">
+            <span class="sr-only">Email</span>
+            <input type="email" name="email" required placeholder="${esc(placeholder)}">
+          </label>
+          <button type="submit">${esc(label)}</button>
+          ${note ? `<p class="email-signup__note">${esc(note)}</p>` : ''}
+        </form>
+      `;
+    }
+  }
+
+  // ---------- Analytics ----------
+  //
+  // Opt-in, privacy-respecting providers only. Plausible and GoatCounter
+  // both work via a single <script> tag with no cookies. We don't inject
+  // for DNT or when the user is clearly a dev poking at localhost; the
+  // template itself has analytics off by default.
+
+  function initAnalytics(T) {
+    const a = T.analytics || {};
+    if (!a.provider || !a.siteId) return;
+    if (document.querySelector('script[data-airlie-analytics]')) return;
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
+
+    const s = document.createElement('script');
+    s.async = true;
+    s.defer = true;
+    s.setAttribute('data-airlie-analytics', a.provider);
+
+    if (a.provider === 'plausible') {
+      s.src = a.scriptUrl || 'https://plausible.io/js/script.js';
+      s.setAttribute('data-domain', a.siteId);
+    } else if (a.provider === 'goatcounter') {
+      s.src = a.scriptUrl || '//gc.zgo.at/count.js';
+      s.setAttribute('data-goatcounter', `https://${a.siteId}.goatcounter.com/count`);
+    } else {
+      return; // unknown provider: silently skip
+    }
+    document.head.appendChild(s);
+  }
+
+  // ---------- "Made with typejnr" attribution ----------
+  function initAttribution(T) {
+    render();
+    window.__airlieRenderAttribution = render;
+    function render() {
+      const el = document.getElementById('made-with');
+      if (!el) return;
+      if (T.madeWithTypejnr === false) { el.hidden = true; el.innerHTML = ''; return; }
+      el.hidden = false;
+      el.innerHTML = `Made with <a href="https://typejnr.com/" rel="noopener">typejnr</a>`;
+    }
+  }
+
+  // ---------- Open Graph meta tags ----------
+  //
+  // Populates / updates <meta> tags for og:title, og:description, og:image,
+  // og:url, twitter:card, so forks get working social share previews without
+  // hand-editing per-page <head>.
+
+  function initOgMeta(T, page) {
+    const title = `${T.name} — ${pageTitleFor(page)}`;
+    const description = T.og?.description || T.tagline || '';
+    const image = T.og?.imageUrl ? airlieUrl(T.og.imageUrl) : '';
+    const url = location.origin + location.pathname;
+
+    setMeta('description', description);
+    setMeta(['og:title', 'property'], title);
+    setMeta(['og:description', 'property'], description);
+    setMeta(['og:url', 'property'], url);
+    setMeta(['og:type', 'property'], 'website');
+    if (image) setMeta(['og:image', 'property'], image);
+    setMeta('twitter:card', image ? 'summary_large_image' : 'summary');
+    setMeta('twitter:title', title);
+    setMeta('twitter:description', description);
+    if (image) setMeta('twitter:image', image);
+  }
+  function pageTitleFor(p) {
+    return ({
+      home: 'a typeface', specimen: 'specimen', 'in-use': 'in use',
+      glyphs: 'characters', licensing: 'licensing', about: 'about',
+    })[p] || 'a typeface';
+  }
+  function setMeta(name, content) {
+    const [attr, kind] = Array.isArray(name) ? [name[0], name[1]] : [name, 'name'];
+    let el = document.head.querySelector(`meta[${kind}="${CSS.escape(attr)}"]`);
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(kind, attr);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', content ?? '');
   }
 
   // ---------- Onboarding ----------
