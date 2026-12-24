@@ -243,6 +243,15 @@ spektrafilm/agx-emulsion v0.3.2 (cloned; data vendored under
   category (Melara FilmUnlimited "Rec709" curves). Our `expand_scene`
   (mild fixed inverse-S) is the stills equivalent.
 
+- **Dehancer confirms the same shape from a third direction** (vendor
+  docs + their public C++ source): each stock is shot at -2/0/+2 EV,
+  developed, *optically printed* (RA-4 darkroom), and measured from the
+  prints — a film profile in code is literally three 3D LUTs
+  (under/normal/over) with push/pull blending between them. Prints are
+  deliberately left low-contrast and uncorrected; a separate "Expand"
+  restores output black/white points per destination. Their default
+  input expectation is display-referred Rec.709, like ours.
+
 ### What the spectral engine (filmchem2.py) takes from spektrafilm
 Measured 81-band data (380-780nm): log sensitivities, dye density
 spectra, orange-mask base density, digitized H&D curves for ten stocks;
