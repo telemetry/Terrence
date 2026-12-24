@@ -66,6 +66,11 @@ def hd_curve(logE, gamma, d_range, toe, shoulder, e0=0.0):
     y = d_range - softplus(d_range - y, shoulder)     # shoulder at d_range
     return y
 
+def hd_point(logE, gamma, d_range, toe, shoulder, e0=0.0):
+    """hd_curve at a single scalar log exposure."""
+    return float(hd_curve(np.asarray([logE], dtype=float),
+                          gamma, d_range, toe, shoulder, e0)[0])
+
 # ------------------------------------------------------------ film process
 
 def sens_matrix(overlap_rg, overlap_gb, overlap_gr=None, overlap_bg=None):
@@ -82,29 +87,80 @@ def sens_matrix(overlap_rg, overlap_gb, overlap_gr=None, overlap_bg=None):
     ])
     return M / M.sum(axis=1, keepdims=True)
 
+def neg_e0(p):
+    """Log-exposure anchor: where mid-grey sits on the H&D curve.
+
+    A normally exposed negative puts mid-grey well up the straight-line
+    section (density ~0.7-0.8 above base for a gamma-0.5 stock), not on the
+    toe. e0 is the logE of the curve's zero-density intercept; more negative
+    e0 = mid-grey higher on the curve = more shadow latitude."""
+    e0 = p.get("neg_e0", -1.45)
+    return np.broadcast_to(np.asarray(e0, dtype=float), (3,))
+
+def mid_density(p):
+    """Negative density of mid-grey per layer (no DIR shift at mid by design)."""
+    g = np.asarray(p["neg_gamma"]); dr = np.asarray(p["neg_range"])
+    e0 = neg_e0(p)
+    return np.array([
+        hd_point(0.0, g[i], dr[i],
+                 p["neg_toe"][i], p["neg_shoulder"][i], e0[i])
+        for i in range(3)])
+
+def expand_scene(logE, p):
+    """Undo display tone-mapping compression, approximately.
+
+    The input is display-referred sRGB (Apple's HEIC pipeline has already
+    squeezed several stops of real scene highlights into the top ~2.5 stops
+    above mid-grey). A real negative sees the scene, not the display, so
+    log exposure above mid-grey is smoothly re-expanded before development;
+    without this the print toe (paper white) is never reached.
+    """
+    k = p.get("highlight_expand", 1.0)
+    if k != 1.0:
+        logE = logE + (k - 1.0) * softplus(logE, 0.18)
+    ks = p.get("shadow_expand", 1.0)
+    if ks != 1.0:
+        logE = logE - (ks - 1.0) * softplus(-logE, 0.25)
+    return logE
+
 def develop_negative(lin, p):
     """Scene linear -> negative density above base (per layer)."""
     # exposure through layer sensitivities (first crosstalk site)
     M = sens_matrix(*p["sens_overlap"])
-    E = np.clip(lin, EPS, None) @ M.T
+    E = np.clip(np.clip(lin, EPS, None) @ M.T, EPS, None)
     logE = np.log10(E / MID_GREY)                    # 0 at mid-grey
     logE = logE + p.get("ev_offset", 0.0) * 0.30103  # stops -> log10
+    logE = expand_scene(logE, p)
 
     g = np.asarray(p["neg_gamma"])                   # per layer
     dr = np.asarray(p["neg_range"])
+    e0 = neg_e0(p)
     D = np.stack([
         hd_curve(logE[:, i], g[i], dr[i],
-                 p["neg_toe"][i], p["neg_shoulder"][i])
+                 p["neg_toe"][i], p["neg_shoulder"][i], e0[i])
         for i in range(3)], axis=1)
 
     # DIR coupler interimage (second crosstalk site): development of layer j
     # inhibits dye formation in layer i, relative to mid-grey development.
+    # Applied to the CHROMATIC part of the deviation only: the datasheet
+    # curves were measured with couplers active, so a neutral ramp must
+    # reproduce them unchanged (agx-emulsion pre-distorts its stored curves
+    # for the same reason).
+    D_mid = mid_density(p)[None, :]
     k = np.asarray(p["dir_matrix"])                  # 3x3, zero diagonal
-    D_mid = np.stack([
-        hd_curve(np.zeros(1), g[i], dr[i],
-                 p["neg_toe"][i], p["neg_shoulder"][i])
-        for i in range(3)], axis=1)                  # density at mid-grey
-    D = D - (D - D_mid) @ k.T
+    dev = D - D_mid
+    dev_c = dev - dev.mean(axis=1, keepdims=True)
+    D = D - dev_c @ k.T
+
+    # bleach bypass: retained silver adds neutral density that tracks total
+    # development -> desaturated deviations, extended density range.
+    sr = p.get("silver_retention", 0.0)
+    if sr:
+        dev = D - D_mid
+        dm = dev.mean(axis=1, keepdims=True)
+        dev = dev + sr * (dm - dev)          # silver is colorblind
+        dev = dev * (1.0 + 0.35 * sr)        # silver stacks on the dye
+        D = D_mid + dev
     return np.clip(D, 0.0, None)
 
 def print_through(D_neg, p):
@@ -117,11 +173,7 @@ def print_through(D_neg, p):
     g = np.asarray(p["print_gamma"])
     dr = np.asarray(p["print_range"])
     # negative density of mid-grey (no DIR displacement at mid by design)
-    gN = np.asarray(p["neg_gamma"]); drN = np.asarray(p["neg_range"])
-    D_mid = np.array([
-        float(hd_curve(np.zeros(1), gN[i], drN[i],
-                       p["neg_toe"][i], p["neg_shoulder"][i]))
-        for i in range(3)])
+    D_mid = mid_density(p)
     # choose light L so print density at mid-grey = target_mid:
     # print logE_mid = L - D_mid must solve hd_print(logE) = target
     # straight-line solve then refine is overkill; invert numerically.
@@ -131,8 +183,8 @@ def print_through(D_neg, p):
         lo, hi = -3.0, 3.0
         for _ in range(60):
             mid = 0.5 * (lo + hi)
-            d = float(hd_curve(np.array([mid - D_mid[i]]), g[i], dr[i],
-                               p["print_toe"][i], p["print_shoulder"][i]))
+            d = hd_point(mid - D_mid[i], g[i], dr[i],
+                         p["print_toe"][i], p["print_shoulder"][i])
             if d > target[i]:
                 hi = mid     # too dense -> less exposure
             else:
@@ -158,11 +210,57 @@ def project(D_print, p):
     out = T / T_ref
     return np.clip(out, 0.0, 1.0)
 
+def solve_e0_for_target(gamma, d_range, toe, shoulder, target):
+    """Find e0 so that hd_curve(0, ...) == target (bisection)."""
+    lo, hi = -6.0, 6.0
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        d = hd_point(0.0, gamma, d_range, toe, shoulder, mid)
+        # density falls as e0 rises when gamma>0, and rises when gamma<0
+        if (d > target) == (gamma > 0):
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+def develop_positive(lin, p):
+    """Reversal film: density falls with exposure (gamma < 0). The film IS
+    the final display medium -- no print stage. Exposure is anchored so
+    mid-grey develops to the stock's target mid density (like metering)."""
+    M = sens_matrix(*p["sens_overlap"])
+    E = np.clip(np.clip(lin, EPS, None) @ M.T, EPS, None)
+    logE = np.log10(E / MID_GREY) + p.get("ev_offset", 0.0) * 0.30103
+    logE = expand_scene(logE, p)
+
+    g = np.asarray(p["neg_gamma"])                  # negative-valued
+    dr = np.asarray(p["neg_range"])
+    tgt = np.asarray(p["pos_mid_target"])
+    e0 = np.array([solve_e0_for_target(g[i], dr[i], p["neg_toe"][i],
+                                       p["neg_shoulder"][i], tgt[i])
+                   for i in range(3)])
+    D = np.stack([
+        hd_curve(logE[:, i], g[i], dr[i],
+                 p["neg_toe"][i], p["neg_shoulder"][i], e0[i])
+        for i in range(3)], axis=1)
+
+    # interimage on the reversal dyes, chromatic part only (see
+    # develop_negative)
+    k = np.asarray(p["dir_matrix"])
+    dev = D - tgt[None, :]
+    dev_c = dev - dev.mean(axis=1, keepdims=True)
+    D = D - dev_c @ k.T
+    return np.clip(D, 0.0, None)
+
 def process_color(rgb_srgb, p):
     lin = srgb_to_linear(rgb_srgb)
     lin = lin * np.asarray(p.get("wb", [1.0, 1.0, 1.0]))   # shooting filtration
-    D_neg = develop_negative(lin, p)
-    D_prt = print_through(D_neg, p)
+    if p.get("positive"):
+        D = develop_positive(lin, p)
+        D = D - np.asarray(p.get("trim", [0, 0, 0]))       # projection filtration
+        D_prt = np.clip(D, 0.0, None) + np.asarray(p["print_dmin"])[None, :]
+    else:
+        D_neg = develop_negative(lin, p)
+        D_prt = print_through(D_neg, p)
     out = project(D_prt, p)
     return linear_to_srgb(out)
 
@@ -172,16 +270,18 @@ def process_bw(rgb_srgb, p):
     w = np.asarray(p["mono_mix"], dtype=float); w = w / w.sum()
     E = np.clip(lin @ w, EPS, None)
     logE = np.log10(E / MID_GREY) + p.get("ev_offset", 0.0) * 0.30103
+    logE = expand_scene(logE, p)
+    e0 = p.get("neg_e0", -1.45)
     Dn = hd_curve(logE, p["neg_gamma"], p["neg_range"],
-                  p["neg_toe"], p["neg_shoulder"])
-    Dn_mid = float(hd_curve(np.zeros(1), p["neg_gamma"], p["neg_range"],
-                            p["neg_toe"], p["neg_shoulder"]))
+                  p["neg_toe"], p["neg_shoulder"], e0)
+    Dn_mid = hd_point(0.0, p["neg_gamma"], p["neg_range"],
+                      p["neg_toe"], p["neg_shoulder"], e0)
     # solve paper light for target mid density
     lo, hi = -3.0, 3.0
     for _ in range(60):
         m = 0.5 * (lo + hi)
-        d = float(hd_curve(np.array([m - Dn_mid]), p["print_gamma"],
-                           p["print_range"], p["print_toe"], p["print_shoulder"]))
+        d = hd_point(m - Dn_mid, p["print_gamma"], p["print_range"],
+                     p["print_toe"], p["print_shoulder"])
         if d > p["print_mid_target"]:
             hi = m
         else:
