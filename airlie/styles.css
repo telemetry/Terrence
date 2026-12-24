@@ -996,6 +996,11 @@ body.edit-open { overflow: hidden; }
 
 /* Topbar responsive: stack nav below brand on narrow screens. */
 @media (max-width: 860px) {
+  .topbar-inner {
+    justify-content: flex-start;
+    gap: 10px 14px;
+  }
+  .brand { flex: 0 1 auto; margin-right: auto; }
   .site-nav {
     order: 3;
     width: 100%;
@@ -1004,10 +1009,16 @@ body.edit-open { overflow: hidden; }
     overflow-x: auto;
     scrollbar-width: none;
     padding-top: 4px;
+    margin-left: -10px;
   }
   .site-nav::-webkit-scrollbar { display: none; }
   .site-nav a { white-space: nowrap; }
 }
+
+/* Sample: keep single words from breaking if they fit on a line at the
+   user's chosen size, but allow it when they genuinely don't (narrow phone
+   + big display size). word-break: break-word is kinder than break-all. */
+.sample { word-break: break-word; }
 
 /* -------- SPECIMEN: named instances + share-link row -------- */
 

@@ -785,10 +785,16 @@
     setTextIf('print-designer', T.designer);
     setTextIf('print-year', T.year);
 
+    // Narrow viewports: start the tester smaller so the default sentence
+    // doesn't mid-word-wrap. The slider still goes to 240px.
+    const narrow = window.matchMedia('(max-width: 640px)').matches;
+    const defaultSize = narrow ? 44 : 96;
     const state = {
-      size: 96, track: 0, lh: 115, italic: false,
+      size: defaultSize, track: 0, lh: 115, italic: false,
       axes: {}, features: {}, sampleText: T.sampleText,
     };
+    const sampleSizeControl = document.getElementById('size');
+    if (sampleSizeControl) sampleSizeControl.value = defaultSize;
 
     // All element refs up front so function declarations (which hoist) can
     // close over them without hitting const TDZ when called early.
