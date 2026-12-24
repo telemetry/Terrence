@@ -1,80 +1,127 @@
 # Airlie — typeface microsite
 
-Self-contained static template for a typeface specimen + commerce page. Currently lives inside `terrygillespie.com` as `/airlie/`; will lift into its own `typejnr` repo unchanged when that launches.
+Self-contained static template for a typeface specimen + commerce microsite. Currently lives inside `terrygillespie.com` as `/airlie/`; will lift unchanged into its own `typejnr-template` repo when that launches (see `PLAN.md`).
 
 ## Local dev
 
 From the repo root (one level up):
 
 ```bash
-npm run dev:airlie   # serves just this folder at http://localhost:4001
+npm run dev:airlie   # serves this folder at http://localhost:4001
 npm run dev          # serves the parent site at http://localhost:4000/airlie/
 ```
 
-Pure static — no build step, no bundler, no framework. Edit a file, refresh.
+Pure static. No build step, no bundler, no framework. Edit a file, refresh.
 
 ## Files
 
 ```
 airlie/
-├── index.html      Single-page: hero · about · specimen · glyphs · buy · footer
-├── config.js       The ONLY file a fork needs to edit (window.TYPEFACE = {...})
-├── viewer.js       FontFace loader, controls, glyph grid, drag-drop, drawer
-├── styles.css      All styling
-└── fonts/          Drop Airlie.woff2 here (gitkeep placeholder for now)
+├── index.html          Home — hero · in-use strip · CTAs · about preview
+├── specimen/           Specimen tester (size / tracking / leading / axes / OT)
+├── in-use/             Scroll-snap carousel of in-use images
+├── glyphs/             Every glyph in the font's cmap
+├── licensing/          3 Stripe Buy Button tiers
+├── about/              Designer bio, contact, press
+│
+├── config.yml          The ONLY file a fork needs to edit
+├── config-loader.js    Fetches config.yml, parses it, sets window.TYPEFACE
+├── viewer.js           The app: chrome, specimen, glyphs, drawer, Stripe mount
+├── styles.css          All styling
+├── fonts/              Drop your .woff2 here
+├── in-use/images/      Drop your in-use images here (listed in config.yml)
+├── PLAN.md             10× product plan (phases, tradeoffs, Airlie-as-ref-impl)
+└── CLAUDE.md           This file
 ```
 
-## How it fits together
+## Architecture
 
-- `config.js` declares `window.TYPEFACE` — typeface metadata, axes, OT features, sample text, accent colour, Stripe IDs, fallback Google Font.
-- `viewer.js` runs as one IIFE. Sections in order:
-  1. Theme + accent persistence (localStorage)
-  2. Populate static copy from `T`
-  3. Font loading: try `T.fontUrl` first, fall back to Google Font CSS
-  4. Specimen controls — size / tracking / leading / italic / variable axes / OT features
-  5. Glyph grid — default Unicode ranges, replaced by opentype.js cmap parse when a font is dropped
-  6. Drag-drop document-wide font loader
-  7. Stripe `<stripe-buy-button>` mount (or a stub when not configured)
-  8. Footer accent picker
-  9. Edit drawer (`?edit=1` or topbar Edit button)
-- `styles.css` uses `light-dark()` driven by `color-scheme`. A single `data-theme` attribute on `<html>` flips the whole palette. Accent variants per mode are derived in OKLCH and clamped against the neutral background to keep contrast safe whatever colour the customer picks.
+### Config loader
 
-## The `?edit=1` wizard
+`config-loader.js` fetches `config.yml` via `js-yaml` (loaded from CDN with `data-js-yaml`), parses it, sets `window.TYPEFACE`, and resolves `window.typefaceReady`. Every page's `viewer.js` awaits that Promise before doing anything.
 
-Topbar "Edit" button or `?edit=1` query string opens a side drawer with form fields for name / tagline / designer / year / about / specimen sample / accent / Stripe IDs.
+### Pages
 
-- Every keystroke mutates `window.TYPEFACE` in place and re-renders the affected DOM via the `PREVIEW_HOOKS` map in viewer.js. The page IS the live preview.
-- "Copy config.js" serialises the mutated object to a complete `config.js` file and writes it to the clipboard. Designer pastes it back into their repo via GitHub's web editor and commits.
-- Backdrop click + Escape close the drawer.
+Each page is a real HTML file (`<page>/index.html`) with a `data-page="<name>"` attribute on `<body>`. Shared chrome — topbar, nav, footer, drop overlay, edit drawer — is injected at runtime by `viewer.js` into `#topbar-slot` and `#footer-slot`. Only the page's unique content lives in the HTML.
+
+Nav links are hand-coded per page with correct relative paths; `viewer.js` marks the current link with `aria-current="page"` using the body's `data-page`.
+
+### Routing modes
+
+`config.yml → singlePage:`
+
+- `false` (default) — real multi-page. Each subpage is independently addressable and deployable.
+- `true` — subpages redirect to `/#<name>` at load. The home page fetches each subpage's `<main>` and injects it inline into `#single-page-host`. Nav links on home become hash anchors and smooth-scroll.
+
+### How viewer.js dispatches
+
+1. `await window.typefaceReady`
+2. Render shared chrome (topbar / footer / drawer / overlay) from templates in `renderChrome`.
+3. Initialise shared behaviour: theme toggle, accent picker, drag-drop font loader, edit drawer, font loading.
+4. Call the per-page `init<Page>()` function. Each is defensive — it short-circuits if the page's expected elements aren't present.
+
+### Font loading
+
+`viewer.js → initFontLoader()` tries `config.fontUrl`, then automatically the same basename with `.woff`, `.otf`, `.ttf`. If none load, it falls back to `fallbackGoogleFont` aliased as `"TYPEFACE"` so the rest of the page is agnostic. A dropped font replaces the registration and triggers glyph re-parse via the `typeface:font` event.
+
+### The `?edit=1` drawer
+
+- Every field with `data-field="dotted.path"` reflects to and from `window.TYPEFACE`.
+- Each keystroke mutates `TYPEFACE` in place and runs a hook that re-renders that field's slice of the page.
+- "Copy config.yml" dumps the current `TYPEFACE` back to YAML (via `js-yaml.dump`) and writes it to the clipboard with a header comment. Designer pastes it over `airlie/config.yml` on GitHub and commits.
+- The drawer form will tab out into sections in a later commit (see PLAN section 3.1).
 
 ## Persistence
 
-Two localStorage keys, per-origin:
+Two `localStorage` keys, per-origin:
 
-- `airlie:theme` — `'light'` or `'dark'` (absent = follow system)
-- `airlie:accent` — hex string, set by the footer picker or the drawer
+- `airlie:theme` — `'light'` | `'dark'` (absent = follow system)
+- `airlie:accent` — hex string; cleared with Reset
 
-Neither is required; the page works fine with both cleared.
+Neither is required; the page works with both cleared.
 
-## Customer flow (target)
+## Customer flow
 
-1. **Use this template** on GitHub (one-click fork into their account)
-2. **Enable Pages** in repo settings (Source: main / root)
+1. **Use this template** on GitHub (one-click fork)
+2. **Enable Pages** (Source: `main` / root)
 3. **Drop `.woff2`** into `airlie/fonts/Airlie.woff2` via GitHub's drag-drop
-4. **`?edit=1`** drawer to fill in copy + accent + Stripe IDs → "Copy config.js" → paste over `airlie/config.js` and commit
-5. **Optional** Stripe Buy Button — paste `buyButtonId` + `publishableKey` into the Stripe section of the drawer
-
-## Roadmap
-
-- Hero carousel section (CSS scroll-snap) + drawer field for image list
-- Empty-state nudge: when `config.js` still has the template's default values, banner pointing to `?edit=1`
-- Axes / OT-features list editor in the drawer (add / remove / reorder rows)
-- Drag-drop upload of font/images directly inside the drawer (still requires a paste-into-GitHub step on static Pages)
-- Spin out into a clean `typejnr` repo with a marketing landing + this template
+4. **Open `?edit=1`** → fill name / spiel / sample / accent / Stripe → "Copy config.yml" → paste over `airlie/config.yml` and commit
+5. **Optional** — drop in-use images into `airlie/in-use/images/` and list them under `inUse:` in `config.yml`
 
 ## Conventions
 
-- No backend, no database. GitHub itself is the storage layer; the page state lives in `window.TYPEFACE` + localStorage.
-- Self-contained folder. No dependency on Jekyll or anything outside `airlie/`. When the typejnr repo gets created, this folder copies in unchanged.
-- Single-file edits over multi-file refactors. Keep `config.js` as the only file customers touch.
+- No backend. GitHub is the storage layer. State lives in `window.TYPEFACE` + `localStorage`.
+- Self-contained folder — no dependency on Jekyll or anything outside `airlie/`. When the typejnr repo is created, this folder copies in unchanged.
+- Single-file edits over multi-file refactors. Keep `config.yml` as the only file customers touch.
 - No emoji in the UI. Text labels.
+- Each page's init function must tolerate missing elements — the page's HTML, not viewer.js, declares what's present.
+
+## Phase 1 — what shipped
+
+All eight Phase 1 tracks (see `PLAN.md` §6) are landed on
+`claude/typejnr-phase1-*`:
+
+- YAML config + loader + multi-page routing + hybrid single-page toggle
+- Specimen depth: waterfall, paragraph tester, character rows, URL-shareable state, opentype auto-detect of axes + OT features + named instances
+- In-use carousel + drawer-side row editor for the image list
+- 3-tier Stripe licensing page with stubs / EULA slot
+- Drawer tabs across Identity / Specimen / In use / Licensing / About / Brand / Routing + generic row editor for array fields
+- Print CSS → 2-page specimen PDF via browser Save-as-PDF
+- Multi-extension font-loading fallback (.woff2 → .woff → .otf → .ttf → Google)
+- 5-step first-run onboarding banner (name / designer / font / sample / Stripe) with dismissible `airlie:onboarding-dismissed`
+
+## Phase 2 (next)
+
+- Spin out `telemetry/typejnr-template` repo, "Use this template" enabled, MIT
+- `typejnr` marketing + docs site
+- First live customer: `airlie.typejnr.com` (or subdomain under terrygillespie.com)
+- Launch announcement
+
+## Phase 3 (if demand)
+
+- Buttondown / Formspree email signup field
+- Plausible / GoatCounter analytics stub
+- Client-side OG card generator (canvas → PNG download)
+- GitHub OAuth for direct-commit from the drawer
+- Base64 inline preview-before-commit for dropped fonts
+- i18n sample texts (Cyrillic, Greek, Arabic optional)

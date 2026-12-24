@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Specimen — Airlie</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../vendor/js-yaml.min.js" defer></script>
+  <script src="../vendor/opentype.min.js" defer></script>
+  <script src="../config-loader.js" data-airlie-loader defer></script>
+  <script src="../viewer.js" defer></script>
+</head>
+<body data-page="specimen">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar" id="topbar-slot"></header>
+
+  <main id="content">
+    <header class="print-hero" aria-hidden="true">
+      <p class="print-hero__meta"><span id="print-name"></span></p>
+      <h1 class="print-hero__title" id="print-title"></h1>
+      <p class="print-hero__byline"><span id="print-designer"></span> · <span id="print-year"></span></p>
+    </header>
+
+    <section class="specimen" id="specimen">
+      <header class="section-header">
+        <h2>Specimen</h2>
+        <p class="hint">Type into the sample. Drag controls.</p>
+      </header>
+
+      <div class="controls" id="controls">
+        <label class="control control--size">
+          <span class="control__label">Size <output id="size-out">96</output>px</span>
+          <input type="range" id="size" min="12" max="240" value="96">
+        </label>
+        <label class="control control--track">
+          <span class="control__label">Tracking <output id="track-out">0</output></span>
+          <input type="range" id="track" min="-50" max="200" value="0">
+        </label>
+        <label class="control control--lh">
+          <span class="control__label">Line height <output id="lh-out">1.15</output></span>
+          <input type="range" id="lh" min="80" max="200" value="115">
+        </label>
+        <label class="control control--italic">
+          <input type="checkbox" id="italic">
+          <span>Italic</span>
+        </label>
+        <div id="axis-controls" class="axis-controls"></div>
+        <div id="feature-controls" class="feature-controls"></div>
+      </div>
+
+      <div class="specimen__meta">
+        <div class="named-instances" id="named-instances" hidden>
+          <span class="specimen__meta-label">Named instances</span>
+          <div class="named-instances__list" id="named-instances-list"></div>
+        </div>
+        <button type="button" class="share-link" id="share-link">Copy link to this state</button>
+      </div>
+
+      <div
+        class="sample"
+        id="sample"
+        contenteditable="true"
+        spellcheck="false"
+        autocorrect="off"
+      ></div>
+    </section>
+
+    <section class="waterfall" id="waterfall">
+      <header class="section-header">
+        <h2>Weight waterfall</h2>
+        <p class="hint">The same line at descending sizes.</p>
+      </header>
+      <div class="waterfall__rows" id="waterfall-rows"></div>
+    </section>
+
+    <section class="paragraph-tester" id="paragraph-tester">
+      <header class="section-header">
+        <h2>Paragraph</h2>
+        <p class="hint">Body-text reading proof.</p>
+      </header>
+
+      <div class="controls controls--inline">
+        <label class="control">
+          <span class="control__label">Size <output id="para-size-out">18</output>px</span>
+          <input type="range" id="para-size" min="12" max="32" value="18">
+        </label>
+        <label class="control">
+          <span class="control__label">Line height <output id="para-lh-out">1.55</output></span>
+          <input type="range" id="para-lh" min="110" max="200" value="155">
+        </label>
+        <label class="control">
+          <span class="control__label">Measure <output id="para-measure-out">36</output>em</span>
+          <input type="range" id="para-measure" min="22" max="50" value="36">
+        </label>
+      </div>
+
+      <div
+        class="paragraph"
+        id="paragraph-sample"
+        contenteditable="true"
+        spellcheck="false"
+        autocorrect="off"
+      ></div>
+    </section>
+
+    <section class="characters" id="characters">
+      <header class="section-header">
+        <h2>Characters</h2>
+        <p class="hint">Letters and figures in a single row each.</p>
+      </header>
+
+      <div class="controls controls--inline">
+        <label class="control">
+          <span class="control__label">Size <output id="chars-size-out">28</output>px</span>
+          <input type="range" id="chars-size" min="14" max="80" value="28">
+        </label>
+      </div>
+
+      <div class="chars-rows" id="chars-rows"></div>
+    </section>
+  </main>
+
+  <footer class="site-foot" id="footer-slot"></footer>
+</body>
+</html>
