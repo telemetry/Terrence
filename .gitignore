@@ -8,3 +8,4 @@ _site/.DS_Store
 *.icloud
 __pycache__/
 *.pyc
+proofs/
