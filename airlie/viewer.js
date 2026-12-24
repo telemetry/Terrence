@@ -613,7 +613,79 @@
     // Expose a re-render for the drawer in-use editor.
     window.__airlieRenderHomeInUse = () => renderHomeInUseStrip(T, base);
 
+    // First-run onboarding banner.
+    initOnboarding(T);
+
     if (T.singlePage) await injectSections(T, base);
+  }
+
+  // ---------- Onboarding ----------
+  //
+  // 5-step banner shown on the home page while config.yml still carries the
+  // Airlie-ish template defaults. Each step compares a known slice of T to a
+  // template value. When all five are done, the banner retires. A dismissed
+  // flag in localStorage respects "Not now".
+  //
+  // The idea (PLAN §3.4): a tasteful nudge, never nagging.
+
+  function initOnboarding(T) {
+    const TEMPLATE_DEFAULTS = {
+      name: 'Airlie',
+      designer: 'Terry Gillespie',
+      sampleStartsWith: 'In the small hours',
+    };
+    const KEY = 'airlie:onboarding-dismissed';
+
+    const el = document.getElementById('onboarding');
+    if (!el) return;
+    if (localStorage.getItem(KEY) === '1') return;
+
+    const steps = [
+      { label: 'Add your typeface name',    done: T.name !== TEMPLATE_DEFAULTS.name,                     tab: 'identity' },
+      { label: 'Credit the designer',       done: T.designer !== TEMPLATE_DEFAULTS.designer,             tab: 'identity' },
+      { label: 'Drop in your font file',    done: !!window.__airlieFontBuf,                              tab: null },
+      { label: 'Write your sample text',    done: !String(T.sampleText || '').startsWith(TEMPLATE_DEFAULTS.sampleStartsWith), tab: 'specimen' },
+      { label: 'Wire Stripe for licensing', done: !!(T.licensing?.tiers?.some(t => t?.buyButtonId) || T.stripe?.buyButtonId), tab: 'licensing' },
+    ];
+
+    const total = steps.length;
+    const doneCount = steps.filter(s => s.done).length;
+    if (doneCount >= total) return;
+
+    const nextIdx = steps.findIndex(s => !s.done);
+    const next = steps[nextIdx];
+
+    el.innerHTML = `
+      <div class="onboarding__inner">
+        <div class="onboarding__progress">
+          <span class="onboarding__count">${doneCount + 1} of ${total}</span>
+          <div class="onboarding__bar">
+            ${steps.map((s, i) => `<span class="onboarding__tick${s.done ? ' is-done' : (i === nextIdx ? ' is-next' : '')}"></span>`).join('')}
+          </div>
+        </div>
+        <p class="onboarding__label">${esc(next.label)}</p>
+        <div class="onboarding__actions">
+          ${next.tab
+            ? `<button type="button" class="onboarding__cta" data-onboard-tab="${esc(next.tab)}">Open editor</button>`
+            : `<button type="button" class="onboarding__cta" data-onboard-drop>Drop a font</button>`}
+          <button type="button" class="onboarding__dismiss">Not now</button>
+        </div>
+      </div>
+    `;
+    el.hidden = false;
+
+    el.querySelector('[data-onboard-tab]')?.addEventListener('click', e => {
+      const tab = e.currentTarget.dataset.onboardTab;
+      document.getElementById('edit-trigger')?.click();
+      setTimeout(() => document.querySelector(`[data-tab="${tab}"]`)?.click(), 60);
+    });
+    el.querySelector('[data-onboard-drop]')?.addEventListener('click', () => {
+      document.getElementById('drop-trigger')?.click();
+    });
+    el.querySelector('.onboarding__dismiss')?.addEventListener('click', () => {
+      localStorage.setItem(KEY, '1');
+      el.hidden = true;
+    });
   }
 
   function renderHomeInUseStrip(T, base) {

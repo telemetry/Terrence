@@ -1470,3 +1470,99 @@ body.edit-open { overflow: hidden; }
   /* No link colour emphasis in print. */
   a { color: inherit !important; text-decoration: none; }
 }
+
+/* -------- ONBOARDING BANNER -------- */
+
+.onboarding {
+  margin: 24px 0 0;
+  padding: 0;
+}
+.onboarding[hidden] { display: none; }
+.onboarding__inner {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 24px 32px;
+  padding: 18px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+}
+.onboarding__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 90px;
+}
+.onboarding__count {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+}
+.onboarding__bar {
+  display: flex;
+  gap: 4px;
+}
+.onboarding__tick {
+  display: block;
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.onboarding__tick.is-done { background: var(--accent); }
+.onboarding__tick.is-next {
+  background: var(--accent);
+  opacity: 0.35;
+}
+.onboarding__label {
+  margin: 0;
+  font-family: var(--ui);
+  font-size: 14px;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.onboarding__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.onboarding__cta {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--accent-on);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.onboarding__cta:hover { filter: brightness(1.05); }
+.onboarding__dismiss {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  cursor: pointer;
+}
+.onboarding__dismiss:hover { color: var(--ink); }
+
+@media (max-width: 720px) {
+  .onboarding__inner {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .onboarding__actions { justify-content: flex-start; }
+}
+
+@media print {
+  .onboarding { display: none !important; }
+}
