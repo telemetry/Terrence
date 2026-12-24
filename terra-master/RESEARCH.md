@@ -201,3 +201,74 @@ Ilford G-bar ≈ 0.62. Acros: near-straight curve, fine shadow separation.
 Sources: agx-emulsion repo · Kodak 2383/3383 datasheet · Kodak LAD H-61b ·
 ASC refs · Portra E-4050/E-4051 · Vision3 5219 TI · DIR patents US4830954,
 US6620580 · Tri-X F-4017.
+
+---
+
+## 4. Field survey — how the industry actually does it (session 3)
+
+Three research passes: the Filmbox/Yedlin/Jed-Smith school (source code
+of OpenDRT/rgbdrt/Chromagnon read directly), the colorist-DCTL school
+(Thatcher Freeman's utility-dctls read directly; Melara, Kelly, Mononodes
+from vendor documentation), and a full reverse-engineering of
+spektrafilm/agx-emulsion v0.3.2 (cloned; data vendored under
+`data/spektrafilm/` with its CC BY-SA 4.0 license).
+
+### What the best products agree on
+- **The look lives in the print, not the negative.** Yedlin: scanned
+  camera negative needs as much "emulation" as digital to look like a
+  print. Filmbox is literally a characterized contact print of 250D onto
+  2383, scanned with a custom rig; other stocks are *offsets* from that
+  one spine. Melara's PFE LUTs are lab-print measurements, not datasheet
+  transcriptions.
+- **Signature film behavior is emergent, not drawn.** Per-channel H&D
+  curves applied around a well-chosen rendering space produce the hue
+  bends (highlights toward secondaries, shadows toward primaries),
+  shadow-chroma expansion and highlight desaturation automatically
+  (Jed Smith's tonecurve notes; our engine gets them from the actual
+  spectral chain).
+- **Skin is protected structurally, never keyed.** Nobody ships a skin
+  qualifier: Filmbox's Richness is a low-purity vibrance; OpenDRT holds
+  reds longer on the path-to-white via per-hue purity limits; Yedlin calls
+  "skin tone" a bundle of consequences of the tone/crossover design.
+- **Printer lights are log-exposure offsets**: 1 point = 0.025 log10
+  exposure, ~7.2-8 points per stop (Kelly, Freeman, lab practice). Our
+  `trim_cc` speaks the same unit through real dichroic filter spectra.
+- **Subtractive saturation**: saturation must cost luminance
+  (density). Freeman's published formula: `out = density_norm *
+  (in/value_norm)^gamma`, value from a large norm, density from a small
+  one (harmonic). In a real negative->print chain this happens by itself.
+- **Display-referred input is handled by round-tripping**, not true
+  inverse tone-mapping: Resolve users CST display->Cineon and hang the
+  PFE after it; Rec709-input PFE variants are a shipping product
+  category (Melara FilmUnlimited "Rec709" curves). Our `expand_scene`
+  (mild fixed inverse-S) is the stills equivalent.
+
+### What the spectral engine (filmchem2.py) takes from spektrafilm
+Measured 81-band data (380-780nm): log sensitivities, dye density
+spectra, orange-mask base density, digitized H&D curves for ten stocks;
+hanatos2025 spectral upsampling LUT; enlarger = 3400K blackbody through
+Schott KG3 and analytic dichroic C/M/Y wedges; DIR coupler matrices
+(negative and the much smaller positive/reversal set); CIE-1931
+projection under each medium's viewing illuminant with CAT16.
+
+Two solves close the loop where the lab's feedback was:
+1. **Mid-grey neutral solve** (LAD practice): iterate M/Y filtration and
+   print exposure until an 18% grey negative *views* neutral at target.
+2. **White balance solve** (the timer's second point): per-channel gain
+   on print log-exposure around the mid anchor so diffuse white prints
+   white; `gamma_keep` retains a fraction of the pairing's authored
+   highlight split (2383's warm whites survive, the data mismatch does
+   not). This is the spectral-engine equivalent of matching print gammas
+   to the negative, which emulsion designers did on purpose and digitized
+   datasheet curves do not quite reproduce.
+
+Cinema-print looks add 0.5% viewing glare (ARRI's worked projector-flare
+number) — it is what keeps a projected print's Dmax from reading as a
+crushed digital black on a display.
+
+Sources: github.com/jedypod/open-display-transform + rgbdrt ·
+github.com/thatcherfreeman/utility-dctls · videovillage.com/filmbox
+(technical FAQ, user guide) · yedlin.net (On Color Science, Display Prep
+FAQ) · juanmelara.com.au PFE pages · mixinglight.com / frame.io (Kelly) ·
+mononodes.com · github.com/andreavolpato/spektrafilm (agx-emulsion),
+data CC BY-SA 4.0 · Kodak Cineon system docs · ARRI DI companion.

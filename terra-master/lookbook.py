@@ -6,7 +6,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import filmchem as F
-import generate_master as G
+import generate_master2 as G
 
 W, H = 420, 340
 
@@ -59,7 +59,7 @@ def test_scene():
     return np.clip(img, 0, 1)
 
 def apply_look(scene, look):
-    return F.process(scene.reshape(-1, 3), look["params"]).reshape(scene.shape)
+    return G.process_look(scene.reshape(-1, 3), look).reshape(scene.shape)
 
 def to_img(a):
     return Image.fromarray((np.clip(a, 0, 1) * 255).round().astype("uint8"))
@@ -85,7 +85,7 @@ def main():
         y = pad + r * (H + lh + pad)
         d.text((x + 2, y + 4), name, fill=(235, 235, 235), font=font)
         sheet.paste(to_img(arr), (x, y + lh))
-    out = os.path.join(G.HERE, "terra_master_lookbook.png")
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "terra_master_lookbook.png")
     sheet.save(out)
     print("Wrote", out, sheet.size)
 

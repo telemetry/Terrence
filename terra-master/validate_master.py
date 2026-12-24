@@ -5,7 +5,7 @@
 import os, re, struct, zlib, hashlib
 import xml.etree.ElementTree as ET
 import numpy as np
-import generate_master as T
+import generate_master2 as T
 
 DEC = {c: i for i, c in enumerate(T.K_ENCODE)}
 
