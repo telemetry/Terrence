@@ -136,6 +136,30 @@ LOOKS = [
     # ----- monochrome family (v3 parametric engine) -----
     V3_BY_FILE["TerraM_09_Gravure.xmp"],
     V3_BY_FILE["TerraM_10_Vellum.xmp"],
+    # ----- simulation family -----
+    dict(
+        file="TerraM_11_ClassicNeg.xmp", name="TerraM 11 — Classic Neg",
+        desc="After Fujifilm's Classic Neg: Superia-grammar consumer "
+             "negative on Crystal Archive with heavy retained silver. "
+             "Muted cyan skies, dark sunken greens, brick reds, pale rosy "
+             "skin, cyan-green shadows. Shines slightly overexposed.",
+        params=dict(stock="kodak_gold_200", print="fujifilm_crystal_archive_typeii",
+                    dir_amount=1.1, silver_retention=0.5, ev_offset=0.22,
+                    highlight_expand=1.16, shadow_expand=1.0,
+                    print_mid_target=0.205, trim_cc=[0.0, 0.8, 2.0],
+                    cast_limit=0.55, shadow_dodge=1.1, scene_flare=0.003, glare=0.2),
+    ),
+    dict(
+        file="TerraM_12_Velvia.xmp", name="TerraM 12 — Velvia",
+        desc="The full-throttle Velvia 100 slide, cooler and denser than "
+             "Reef: half a stop under, deep saturated skies, emerald "
+             "greens, crimson reds, golden skin. Fuji's vivid chrome.",
+        params=dict(stock="fujifilm_velvia_100",
+                    ev_offset=-0.5, dir_amount=1.05, wb=[0.982, 1.0, 1.025],
+                    highlight_expand=1.18, shadow_expand=1.0,
+                    trim_pos=[0.0, 0.0, 0.0], cast_limit=0.85,
+                    scene_flare=0.0018, glare=0.3),
+    ),
 ]
 
 # ------------------------------------------------------------------ process
