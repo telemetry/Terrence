@@ -14,7 +14,7 @@ LUT's own interpolation).
 import os
 import sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageOps, ImageDraw, ImageFont
 import pillow_heif
 
 pillow_heif.register_heif_opener()
@@ -38,7 +38,7 @@ def font():
     return _FONT
 
 def load_image(path, max_side=1500):
-    im = Image.open(path)
+    im = ImageOps.exif_transpose(Image.open(path))
     im = im.convert("RGB")
     if max(im.size) > max_side:
         im.thumbnail((max_side, max_side), Image.LANCZOS)
